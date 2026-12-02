@@ -77,7 +77,7 @@
         '<form id="aix-notes-form" class="fd-form"><label class="fd-wide">Call notes<textarea name="notes" rows="7" placeholder="What they said, what you noticed, what you agreed."></textarea></label><p class="fd-wide"><button type="submit" class="btn">Turn into records</button></p></form><div id="aix-notes-out"></div></div>';
       // diagnostic
       var dg = d.diagnostic;
-      h += '<div class="fw-card"><h3>Diagnostic first pass</h3><p class="fd-small">Add the organization\'s documents (990s, budget, audit, strategic plan, board minutes, policies, org chart; PDF or text, up to about 25 MB together). AI pre-scores the seven areas with the evidence it used, proposes the binding constraint, and drafts the memo and 90-day plan for you to verify. Documents are read for this one request and not stored.</p>' +
+      h += '<div class="fw-card"><h3>Diagnostic first pass</h3><p class="fd-small">Add the organization\'s documents (990s, budget, audit, strategic plan, board minutes, policies, org chart; PDF or text, up to about 25 MB together). AI pre-scores the seven areas with the evidence it used, proposes the gap that will break first, and drafts the memo and 90-day plan for you to verify. Documents are read for this one request and not stored.</p>' +
         (ro ? "" : '<form id="aix-diag-form" class="fd-form"><label class="fd-wide">Documents<input type="file" name="files" multiple accept=".pdf,.txt,.md,.csv,application/pdf,text/plain"></label><label class="fd-wide">Anything AI should know (optional)<textarea name="context" rows="2"></textarea></label><p class="fd-wide"><button type="submit" class="btn">Run the first pass</button> <span class="fd-small fd-dim">Takes one to three minutes.</span></p></form>') +
         '<div id="aix-diag-out">' + (dg ? diagHtml(dg) : "") + "</div></div>";
       el.innerHTML = h;
@@ -90,9 +90,9 @@
     return '<p class="fd-small fd-dim">' + AI_TAG + " First pass " + esc(fmtDate(dg.at)) + " from " + esc((dg.docs || []).join(", ")) + ". Verify before anything goes to the client.</p>" +
       '<div class="table-wrap"><table class="prospect-table fd-table"><thead><tr><th>Area</th><th>Score</th><th>Confidence</th><th>Evidence</th><th>Missing</th></tr></thead><tbody>' +
       (dg.areas || []).map(function (a) { return "<tr><td><strong>" + esc(AREA[a.key] || a.key) + "</strong></td><td>" + pill(Math.round(a.score), band(a.score)) + "</td><td>" + esc(a.confidence) + '</td><td class="fd-small">' + list(a.evidence) + '</td><td class="fd-small">' + esc(a.missing) + "</td></tr>"; }).join("") + "</tbody></table></div>" +
-      '<h4 class="settings-h4">Proposed binding constraint: ' + esc(c.name || AREA[c.area] || "") + (c.confidence ? " (" + esc(c.confidence) + " confidence)" : "") + "</h4><p>" + esc(c.why) + "</p>" +
+      '<h4 class="settings-h4">Proposed gap that will break first: ' + esc(c.name || AREA[c.area] || "") + (c.confidence ? " (" + esc(c.confidence) + " confidence)" : "") + "</h4><p>" + esc(c.why) + "</p>" +
       '<div class="fd-grid"><div><strong>Evidence for</strong>' + list(c.evidenceFor) + "</div><div><strong>Evidence against</strong>" + list(c.evidenceAgainst) + "</div></div>" +
-      '<h4 class="settings-h4">Draft constraint memo <button type="button" class="btn secondary fd-sm aix-copy" data-copy="memo">Copy</button></h4><div class="ai-doc" data-copy-src="memo">' + lines(dg.memo) + "</div>" +
+      '<h4 class="settings-h4">Draft memo on the gap <button type="button" class="btn secondary fd-sm aix-copy" data-copy="memo">Copy</button></h4><div class="ai-doc" data-copy-src="memo">' + lines(dg.memo) + "</div>" +
       '<h4 class="settings-h4">Draft 90-Day Improvement Plan <button type="button" class="btn secondary fd-sm aix-copy" data-copy="plan">Copy</button></h4><div data-copy-src="plan"><ol>' + (dg.plan || []).map(function (p) { return "<li>" + esc(p.action) + ' <span class="fd-small fd-dim">(' + esc(p.owner) + ", week " + esc(p.week) + "; done when: " + esc(p.evidence) + ")</span></li>"; }).join("") + "</ol></div>" +
       '<h4 class="settings-h4">Questions to verify</h4>' + list(dg.questions);
   }
@@ -127,7 +127,7 @@
       }).catch(function (err) { toast(err.message); d2(); });
     }
   });
-  var STAGES = { lead: "Lead", discovery: "Discovery call", assessment: "InstitutionalOS Diagnostic", engaged: "Engaged", graduated: "Graduated", referred: "Referred out", lost: "Lost, no fit" };
+  var STAGES = { lead: "Lead", discovery: "Discovery call", assessment: "Diagnostic", engaged: "Engaged", graduated: "Graduated", referred: "Referred out", lost: "Lost, no fit" };
   document.addEventListener("submit", function (e) {
     var f = e.target;
     if (f.id === "aix-notes-form") {

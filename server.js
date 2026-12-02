@@ -812,6 +812,17 @@ async function iosFetch(pathname, opts = {}) {
     clearTimeout(timer);
   }
 }
+// When no problem was logged on a call, start the Diagnostic from what the
+// free check-up already said (the lead's notes carry it), so InstitutionalOS
+// opens with the client's own question and the gap to confirm.
+function checkupProblem(notes) {
+  const t = String(notes || "");
+  const gap = (t.match(/Gap that will break first \(check-up rule\): ([^\n]+)/) || [])[1];
+  if (!gap) return "";
+  const sit = (t.match(/Situation: ([^\n]+)/) || [])[1];
+  const ans = (t.match(/Short answer shown: ([^\n]+)/) || [])[1];
+  return [`Free check-up: ${gap.trim()} looks like the gap that will break first. Confirm it.`, sit && `Their situation: ${sit.trim()}.`, ans && `What their results told them: ${ans.trim()}`].filter(Boolean).join(" ").slice(0, 600);
+}
 async function linkToIOS(pipelineId) {
   if (!GRANTPASS_INTEGRATION_KEY) return { ok: false, error: "GRANTPASS_INTEGRATION_KEY is not set" };
   const { rows } = await pool.query("SELECT * FROM pipeline WHERE id = $1", [pipelineId]);
@@ -835,7 +846,7 @@ async function linkToIOS(pipelineId) {
         adoptRef: d.scan_ein ? "scan-" + d.scan_ein : undefined,
         stage: DIAGNOSTIC_STAGES.has(d.diagnostic_stage) ? d.diagnostic_stage.toUpperCase() : "",
         trigger: d.trigger_key || "",
-        presentingProblem: pl.rows[0] ? pl.rows[0].presenting_problem : "",
+        presentingProblem: pl.rows[0] ? pl.rows[0].presenting_problem : checkupProblem(d.notes),
         selfScores: safeJsonParse(d.self_scores || "", null) || undefined
       }
     });

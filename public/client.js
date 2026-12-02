@@ -61,7 +61,7 @@
       <div class="stat"><b>${W.decisions.length}</b><span class="small muted">decisions recorded</span></div>
       ${W.outcomes.comparison ? `<div class="stat"><b>${signed(W.outcomes.comparison.overallChange)}</b><span class="small muted">change in your overall score</span></div>` : ""}
     </div>
-    ${W.portalUrl ? `<div class="card" style="margin-top:14px"><h2>Your Diagnostic report</h2><p class="small">Your full scores, the constraint we found and the plan's details live in your InstitutionalOS report.</p><a class="btn" href="${esc(W.portalUrl)}" target="_blank" rel="noopener noreferrer">Open your report</a></div>` : ""}
+    ${W.portalUrl ? `<div class="card" style="margin-top:14px"><h2>Your Diagnostic report</h2><p class="small">Your full scores, the gap that will break first and the plan's details are in your Diagnostic report.</p><a class="btn" href="${esc(W.portalUrl)}" target="_blank" rel="noopener noreferrer">Open your report</a></div>` : ""}
     <p class="small muted">Questions? Write in Conversation, or email ${W.consultant.email ? `<a href="mailto:${esc(W.consultant.email)}">${esc(W.consultant.name)}</a>` : esc(W.consultant.name)}.</p>`;
   }
 

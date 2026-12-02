@@ -457,9 +457,9 @@ function mount(app, { pool, requireAuth }) {
   app.get("/api/ai/status", requireAuth, wrap(async (req, res) => res.json(await AI.status(pool))));
   app.post("/api/ai/lead/:id", requireAuth, wrap(async (req, res) => res.json(await leadBrief(pool, req.params.id, { force: true }))));
   app.get("/api/ai/deal/:id", requireAuth, wrap(async (req, res) => {
-    const p = await one(pool, "SELECT id, name, org, stage, next_step, next_step_date, ai_precall, ai_diagnostic FROM pipeline WHERE id = $1", [req.params.id]);
+    const p = await one(pool, "SELECT id, name, org, stage, next_step, next_step_date, ai_precall, ai_diagnostic, ai_diagnostic_sent_at, ios_org_id FROM pipeline WHERE id = $1", [req.params.id]);
     if (!p) return res.status(404).json({ error: "Deal not found." });
-    res.json({ deal: { id: p.id, name: p.name, org: p.org, stage: p.stage, nextStep: p.next_step, nextStepDate: p.next_step_date }, precall: parseJson(p.ai_precall, null), diagnostic: parseJson(p.ai_diagnostic, null) });
+    res.json({ deal: { id: p.id, name: p.name, org: p.org, stage: p.stage, nextStep: p.next_step, nextStepDate: p.next_step_date, iosLinked: !!p.ios_org_id, firstPassSentAt: p.ai_diagnostic_sent_at || "" }, precall: parseJson(p.ai_precall, null), diagnostic: parseJson(p.ai_diagnostic, null) });
   }));
   app.post("/api/ai/precall/:id", requireAuth, wrap(async (req, res) => res.json(await precall(pool, req.params.id))));
   app.post("/api/ai/diagnostic/:id", requireAuth, wrap(async (req, res) => res.json(await diagnostic(pool, req.params.id, (req.body || {}).files, (req.body || {}).context))));

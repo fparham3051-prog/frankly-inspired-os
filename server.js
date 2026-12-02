@@ -394,6 +394,28 @@ app.patch("/api/pipeline/:id", requireAuth, async (req, res) => {
   }
   res.json({ ok: true });
 });
+// Hands the AI first pass to InstitutionalOS as an unverified draft (linking
+// the deal first if needed), so scores, the gap and the plan aren't retyped.
+app.post("/api/pipeline/:id/send-first-pass", requireAuth, async (req, res) => {
+  const { rows } = await pool.query("SELECT id, ios_org_id, ai_diagnostic FROM pipeline WHERE id = $1", [req.params.id]);
+  const d = rows[0];
+  if (!d) return res.status(404).json({ error: "Deal not found." });
+  const fp = safeJsonParse(d.ai_diagnostic || "", null);
+  if (!fp) return res.status(400).json({ error: "Run the Diagnostic first pass first." });
+  let orgId = d.ios_org_id;
+  if (!orgId) {
+    const link = await linkToIOS(d.id);
+    if (!link.ok) return res.status(502).json({ error: "Couldn't link to InstitutionalOS: " + (link.error || "unknown") });
+    orgId = (await pool.query("SELECT ios_org_id FROM pipeline WHERE id = $1", [d.id])).rows[0].ios_org_id;
+  }
+  try {
+    const out = await iosFetch(`/integration/orgs/${orgId}/first-pass`, { method: "POST", body: fp });
+    await pool.query("UPDATE pipeline SET ai_diagnostic_sent_at = $1 WHERE id = $2", [new Date().toISOString(), d.id]).catch(() => {});
+    res.json({ ok: true, orgId, areas: out.areas, actions: out.actions });
+  } catch (e) {
+    res.status(502).json({ error: "InstitutionalOS didn't take it: " + e.message });
+  }
+});
 app.post("/api/pipeline/:id/link-ios", requireAuth, async (req, res) => {
   const link = await linkToIOS(req.params.id);
   res.status(link.ok ? 200 : 502).json(link);

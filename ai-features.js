@@ -74,7 +74,7 @@ async function dealContext(pool, id) {
     `Organization: ${p.org || p.name}. Contact: ${contact.name || "unknown"}${contact.title ? ", " + contact.title : ""}${contact.email ? " <" + contact.email + ">" : ""}.`,
     `Stage: ${p.stage}. Offer: ${p.track}. Deal value: ${p.deal_value || 0}. Next step: ${p.next_step || "none"}${p.next_step_date ? " on " + p.next_step_date : ""}. Source: ${p.source || "unknown"}. Situation they named: ${p.trigger_key || "none"}.`,
     selfText(p.self_scores),
-    p.ios_overall != null ? `InstitutionalOS verified Health Index ${Math.round(p.ios_overall)}${p.ios_decision ? ", decision " + p.ios_decision : ""}${p.ios_constraint ? ", binding constraint: " + p.ios_constraint : ""}.` : "",
+    p.ios_overall != null ? `InstitutionalOS verified Health Index ${Math.round(p.ios_overall)}${p.ios_decision ? ", decision " + p.ios_decision : ""}${p.ios_constraint ? ", gap that will break first: " + p.ios_constraint : ""}.` : "",
     p.notes ? "Deal notes:\n" + clip(p.notes, 4000) : "",
     pros.length ? "What came in with the lead:\n" + pros.map((x) => clip(x.notes, 2500)).join("\n---\n") : "",
     scanText(scan),
@@ -104,7 +104,7 @@ ${scanText(scan)}
 
 Links the reply may use: booking ${L.booking || "(none)"}; free check-up ${L.freeCheckup || "(none)"}; field notes ${(L.website || "").replace(/\/?$/, "/")}insights.
 
-Brief: who they are in one line; what their scores or message suggest (two lines at most, specific); the likely binding constraint as a hypothesis (one line, labeled as a guess when evidence is thin); the recommended next step (one line); fit as "strong", "possible", or "unclear".
+Brief: who they are in one line; what their scores or message suggest (two lines at most, specific); the likely gap that will break first, as a hypothesis (one line, labeled as a guess when evidence is thin); the recommended next step (one line); fit as "strong", "possible", or "unclear".
 Reply: ${popup ? "they signed up for field notes; a two- to four-sentence welcome that thanks them, says what to expect, and points to the free check-up. No sales ask." : "three to six sentences; acknowledge exactly what they said or scored, name one specific observation, and offer the booking link for a short conversation. No pricing."} Greet them by first name if known. Do not sign it (a signature is added).
 
 JSON shape: {"brief": {"who": "", "read": "", "likelyConstraint": "", "nextStep": "", "fit": ""}, "reply": {"subject": "", "body": ""}}`,
@@ -133,7 +133,7 @@ async function fieldNoteDraft(pool) {
     prompt: `Draft one new field note for the practice's website and email list. Field notes always use the same five parts:
 - signal: what a leader notices (one sentence, concrete)
 - assumption: what organizations usually assume it means
-- constraint: what it often turns out to be (the real binding constraint)
+- constraint: what it often turns out to be (the real gap that will break first)
 - evidence: what to check to know (specific documents, numbers, or patterns)
 - action: one first 90-day action, concrete enough to do Monday
 
@@ -183,7 +183,7 @@ What the system already knows:
 ${text}
 ${context ? "\nThe principal's note: " + clip(context, 2000) : ""}
 
-Score each of the seven areas 0-100 (0-39 fragile, 40-59 developing, 60-79 established, 80-100 strong) ONLY from evidence in the documents or the facts above. For each: the score, confidence (low/medium/high), two to four evidence points each citing the document name (and page or section when visible), and what's missing to be sure. Then propose the binding constraint (the one area most likely to break first and hold back the rest): name, why, evidence for, evidence against, confidence. Then a draft constraint memo (four to six short paragraphs, plain text, to the executive director and board). Then a draft 90-Day Improvement Plan: three to six actions, each with an owner role, a due week (1-13), and the evidence that will show it's done. Finally, five questions the principal should ask to verify.
+Score each of the seven areas 0-100 (0-39 fragile, 40-59 developing, 60-79 established, 80-100 strong) ONLY from evidence in the documents or the facts above. For each: the score, confidence (low/medium/high), two to four evidence points each citing the document name (and page or section when visible), and what's missing to be sure. Then propose the gap that will break first (the one area most likely to break first and hold back the rest): name, why, evidence for, evidence against, confidence. Then a draft constraint memo (four to six short paragraphs, plain text, to the executive director and board). Then a draft 90-Day Improvement Plan: three to six actions, each with an owner role, a due week (1-13), and the evidence that will show it's done. Finally, five questions the principal should ask to verify.
 
 Areas: ${AREAS.map((a) => a[0] + " = " + a[1]).join("; ")}.
 

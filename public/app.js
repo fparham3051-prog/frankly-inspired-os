@@ -32,12 +32,12 @@
     return !!(p.nextStepDate && !CLOSED_STAGES[p.stage] && p.nextStepDate < todayStr());
   }
 
-  var STAGE_LABELS = {lead:"Lead", discovery:"Discovery Call", assessment:"InstitutionalOS Diagnostic", engaged:"Engaged", graduated:"Graduated", referred:"Referred Out", lost:"Lost, No Fit"};
+  var STAGE_LABELS = {lead:"Lead", discovery:"Discovery Call", assessment:"Diagnostic", engaged:"Engaged", graduated:"Graduated", referred:"Referred Out", lost:"Lost, No Fit"};
   // Tracks mirror the offers on franklyinspired.associates (#pricing). Keys
   // stay as they were so existing records keep their track.
-  var TRACK_LABELS = {undecided:"Undecided", institutionalos:"InstitutionalOS Diagnostic", retainer:"Advisory and Implementation Retainer", consulting:"Project Based Engagement", coaching:"1:1 Executive Coaching", speaking:"Speaking and Board Service"};
+  var TRACK_LABELS = {undecided:"Undecided", institutionalos:"The Diagnostic", retainer:"Advisory and Implementation Retainer", consulting:"Project Based Engagement", coaching:"1:1 Executive Coaching", speaking:"Speaking and Board Service"};
   // The Diagnostic's three lifecycle stages (InstitutionalOS BUILD/FUND/SUSTAIN).
-  var DIAGNOSTIC_STAGE_LABELS = {build:"Build (Formation Readiness)", fund:"Fund (Grant Readiness)", sustain:"Sustain (Institutional Durability)"};
+  var DIAGNOSTIC_STAGE_LABELS = {build:"Build: get the foundation right", fund:"Fund: get ready for bigger money", sustain:"Sustain: make it last beyond one person"};
   // Website price book, kept in step with the site's #pricing section.
   // Used only to pre-fill an invoice amount; always editable.
   var PRICE_BOOK = {
@@ -59,7 +59,7 @@
   // can (an invoice is more specific than a track: a "consulting" track
   // pipeline record could later be billed as either a Retainer or a single
   // Project Based Engagement).
-  var OFFERING_LABELS = { "institutionalos-diagnostic": "InstitutionalOS Diagnostic", "retainer": "Advisory and Implementation Retainer", "project": "Project Based Engagement", "coaching": "1:1 Executive Coaching", "speaking": "Speaking and Board Service", "other": "Other" };
+  var OFFERING_LABELS = { "institutionalos-diagnostic": "The Diagnostic", "retainer": "Advisory and Implementation Retainer", "project": "Project Based Engagement", "coaching": "1:1 Executive Coaching", "speaking": "Speaking and Board Service", "other": "Other" };
   // Deliberately just three real, stored states - no stored "overdue", see
   // the schema.sql comment on the invoices table for why.
   var INVOICE_STATUS_LABELS = { draft: "Draft", sent: "Sent", paid: "Paid" };

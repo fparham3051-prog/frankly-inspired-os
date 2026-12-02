@@ -79,12 +79,16 @@
       var dg = d.diagnostic;
       h += '<div class="fw-card"><h3>Diagnostic first pass</h3><p class="fd-small">Add the organization\'s documents (990s, budget, audit, strategic plan, board minutes, policies, org chart; PDF or text, up to about 25 MB together). AI pre-scores the seven areas with the evidence it used, proposes the gap that will break first, and drafts the memo and 90-day plan for you to verify. Documents are read for this one request and not stored.</p>' +
         (ro ? "" : '<form id="aix-diag-form" class="fd-form"><label class="fd-wide">Documents<input type="file" name="files" multiple accept=".pdf,.txt,.md,.csv,application/pdf,text/plain"></label><label class="fd-wide">Anything AI should know (optional)<textarea name="context" rows="2"></textarea></label><p class="fd-wide"><button type="submit" class="btn">Run the first pass</button> <span class="fd-small fd-dim">Takes one to three minutes.</span></p></form>') +
-        '<div id="aix-diag-out">' + (dg ? diagHtml(dg) : "") + "</div></div>";
+        '<div id="aix-diag-out">' + (dg ? (ro ? "" : sendHtml(d.deal)) + diagHtml(dg) : "") + "</div></div>";
       el.innerHTML = h;
     }).catch(function (err) { el.innerHTML = '<p class="empty-note">' + esc(err.message) + "</p>"; });
   }
   var AREA = { strategy: "Strategy and Positioning", program: "Program and Impact Evidence", revenue: "Revenue and Financial Health", leadership: "Leadership and Capacity", operations: "Operations and Infrastructure", partnerships: "Partnerships and Ecosystem", governance: "Governance and Risk" };
   function band(n) { return n >= 80 ? "good" : n >= 60 ? "" : n >= 40 ? "gold" : "warn"; }
+  function sendHtml(dl) {
+    return '<div class="fd-row" style="margin:6px 0 10px"><button type="button" class="btn" id="aix-send-ios">' + (dl.firstPassSentAt ? "Send again to InstitutionalOS" : "Send to InstitutionalOS as a draft") + '</button>' +
+      '<span class="fd-small fd-dim" id="aix-send-status">' + (dl.firstPassSentAt ? "Sent " + esc(fmtDate(dl.firstPassSentAt)) + ". " : "") + "Scores, the gap and the plan arrive unverified on the client's \"The gap\" tab" + (dl.iosLinked ? "" : "; the deal is linked to InstitutionalOS first") + ".</span></div>";
+  }
   function diagHtml(dg) {
     var c = dg.constraint || {};
     return '<p class="fd-small fd-dim">' + AI_TAG + " First pass " + esc(fmtDate(dg.at)) + " from " + esc((dg.docs || []).join(", ")) + ". Verify before anything goes to the client.</p>" +
@@ -105,6 +109,14 @@
     if ((b = e.target.closest("#aix-precall"))) {
       var done = busy(b, "Writing...");
       api("/api/ai/precall/" + DEAL.deal.id, { method: "POST", body: {} }).then(function () { deal(DEAL.deal.id); }).catch(function (err) { toast(err.message); done(); });
+      return;
+    }
+    if ((b = e.target.closest("#aix-send-ios"))) {
+      var doneS = busy(b, "Sending...");
+      api("/api/pipeline/" + DEAL.deal.id + "/send-first-pass", { method: "POST", body: {} }).then(function (r) {
+        toast("Sent to InstitutionalOS: " + r.areas + " scores and " + r.actions + " draft actions, waiting for you to verify.");
+        deal(DEAL.deal.id);
+      }).catch(function (err) { toast(err.message); doneS(); });
       return;
     }
     if ((b = e.target.closest(".aix-copy"))) {

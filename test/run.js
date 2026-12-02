@@ -1559,6 +1559,18 @@ async function t(name, fn) {
     assert.strictEqual((await req("anon", "POST", `/api/client/${token}/message`, { text: "hi" })).status, 404);
     assert.strictEqual((await req("anon", "GET", "/api/client/" + "A".repeat(32))).status, 404);
   });
+  await t("first pass: the send to InstitutionalOS needs a first pass, and reports a failed link plainly", async () => {
+    const d = await req("owner1", "POST", "/api/pipeline", { name: "Lee", org: "First Pass Test Org", stage: "discovery" });
+    const id = d.data.id;
+    const none = await req("owner1", "POST", `/api/pipeline/${id}/send-first-pass`, {});
+    assert.strictEqual(none.status, 400); assert.match(none.data.error, /first pass first/);
+    await Q.query("UPDATE pipeline SET ai_diagnostic = $1 WHERE id = $2", [JSON.stringify({ areas: [{ key: "governance", score: 35 }], plan: [{ action: "Adopt a policy", week: 2 }] }), id]);
+    const nolink = await req("owner1", "POST", `/api/pipeline/${id}/send-first-pass`, {});
+    assert.strictEqual(nolink.status, 502); assert.match(nolink.data.error, /Couldn't link to InstitutionalOS/);
+    assert.strictEqual((await req("anon", "POST", `/api/pipeline/${id}/send-first-pass`, {})).status, 401);
+    const view = await req("owner1", "GET", `/api/ai/deal/${id}`);
+    assert.strictEqual(view.data.deal.iosLinked, false); assert.strictEqual(view.data.deal.firstPassSentAt, "");
+  });
   await Q.end();
   mock.close();
 

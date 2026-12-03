@@ -51,7 +51,7 @@
       ${p.target ? `<p><b>Target:</b> ${esc(p.target)}</p>` : ""}${p.baseline ? `<p class="muted small">Where you started: ${esc(p.baseline)}</p>` : ""}
       <p class="small">${p.actionsDone} of ${p.actionsTotal} actions done${p.actionsBlocked ? ` · ${p.actionsBlocked} waiting on something` : ""}${p.actionsOverdue ? ` · ${p.actionsOverdue} past due` : ""}</p>${bar(p.actionsDone, p.actionsTotal)}
       ${p.next ? `<p><b>Next:</b> ${esc(p.next)}</p>` : ""}
-      <p class="small muted">Started ${day(p.startDate)}${p.review90On ? ` · 90-day review ${p.review90Done ? "held" : day(p.review90On)}` : ""}${p.reassessOn ? ` · six-month reassessment ${p.reassessDone ? "held" : day(p.reassessOn)}` : ""}</p></div>`
+      <p class="small muted">Started ${day(p.startDate)}${p.review90On ? ` · 90-day review ${p.review90Done ? "held" : day(p.review90On)}` : ""}${p.reassessOn ? ` · first quarterly re-score ${p.reassessDone ? "held" : day(p.reassessOn)}` : ""}</p></div>`
       : `<div class="card"><h2>Your plan</h2><p class="muted">Your 90-Day Plan will show here once it's set.</p>${W.constraint ? `<p><b>What we're working on:</b> ${esc(W.constraint)}</p>` : ""}</div>`}
     ${growth()}
     ${legacyCard()}
@@ -97,7 +97,7 @@
       ${(c.dimensions || []).map((d) => `<tr><td>${esc(d.name)}</td><td>${d.before}</td><td>${d.after}</td><td class="${d.change > 0 ? "up" : d.change < 0 ? "down" : ""}">${signed(d.change)}</td></tr>`).join("")}</tbody></table>
       <p class="small muted">Scores out of 100 from the Diagnostic, built on InstitutionalOS.</p></div>`
       : `<div class="card"><h2>Scores</h2><p class="muted">${o.overallNow != null ? `Your overall score is <b>${o.overallNow}</b>${o.decisionBand ? ` (${esc(o.decisionBand)})` : ""}. ` : ""}The before-and-after comparison appears once you've been rescored after the Diagnostic.</p></div>`;
-    const plan = o.plan ? `<p><b>${o.plan.done} of ${o.plan.total}</b> plan actions done${o.plan.review90Done ? " · 90-day review held" : ""}${o.plan.reassessDone ? " · six-month reassessment held" : ""}${o.plan.standardizeTotal ? ` · ${o.plan.standardizeDone} of ${o.plan.standardizeTotal} changes made standard practice` : ""}</p>${bar(o.plan.done, o.plan.total)}` : "";
+    const plan = o.plan ? `<p><b>${o.plan.done} of ${o.plan.total}</b> plan actions done${o.plan.review90Done ? " · 90-day review held" : ""}${o.plan.reassessDone ? " · first quarterly re-score held" : ""}${o.plan.standardizeTotal ? ` · ${o.plan.standardizeDone} of ${o.plan.standardizeTotal} changes made standard practice` : ""}</p>${bar(o.plan.done, o.plan.total)}` : "";
     return `<div class="noprint" style="text-align:right;margin-bottom:8px"><button class="btn ghost" id="print">Print or save as PDF</button></div>
       <div class="card"><h2>Outcomes report: ${esc(W.org)}</h2><p class="small muted">${W.path ? `${esc(W.path.name)} path · ` : ""}Since ${day(o.since)} · as of ${day(W.asOf)} · prepared by ${esc(W.consultant.firm)}</p>
       ${W.constraint ? `<p><b>The gap we set out to close:</b> ${esc(W.constraint)}</p>` : ""}${W.plan && W.plan.target ? `<p><b>The 90-day target:</b> ${esc(W.plan.target)}</p>` : ""}${plan}</div>

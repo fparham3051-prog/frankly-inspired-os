@@ -76,14 +76,14 @@ async function build(pool) {
   // 3. Pipeline.
   const contactFor = (p) => { const l = contacts.find((c) => c.org_name && p.org && c.org_name.toLowerCase() === p.org.toLowerCase() && c.email); return l ? [l.name, l.email] : [p.name !== p.org ? p.name : "", ""]; };
   tabs.push({ title: "Pipeline", note: "Deals in Pipeline & Money, newest activity first.",
-    head: ["Organization", "Contact", "Email", "Stage", "Offer", "Deal value", "Next step", "Next step date", "Source", "Situation", "Health Index", "Last updated", "Notes"],
+    head: ["Organization", "Contact", "Email", "Stage", "Offer", "Deal value", "Next step", "Next step date", "Source", "Situation", "Overall score", "Last updated", "Notes"],
     rows: pipeline.map((p) => { const [cn, ce] = contactFor(p); return [p.org || p.name, cn, ce, STAGE[p.stage] || p.stage, TRACK[p.track] || p.track, num(p.deal_value), p.next_step, p.next_step_date, p.source, TRIGGER[p.trigger_key] || "",
       p.ios_overall == null ? "" : Math.round(Number(p.ios_overall)), d10(p.updated_at), String(p.notes || "").slice(0, 1000)]; }) });
 
   // 4. Diagnostics (InstitutionalOS results on linked deals).
   const diag = pipeline.filter((p) => p.ios_org_id || p.ios_overall != null || p.self_scores);
   tabs.push({ title: "Diagnostics", note: "InstitutionalOS results and self-scores for deals that have them.",
-    head: ["Organization", "Stage", "Health Index (verified)", "Decision", "Binding constraint", "Next session", "90-day plan started", "Portal", ...DIMS.map((x) => "Self-score: " + x[1])],
+    head: ["Organization", "Stage", "Overall score (verified)", "Decision", "Gap that will break first", "Next session", "90-day plan started", "Portal", ...DIMS.map((x) => "Self-score: " + x[1])],
     rows: diag.map((p) => { const plan = pj(p.ios_plan) || {}; return [p.org || p.name, STAGE[p.stage] || p.stage, p.ios_overall == null ? "" : Math.round(Number(p.ios_overall)), p.ios_decision || "", p.ios_constraint || "", d10(p.ios_next_session), plan.startDate || "", p.ios_portal_url || "", ...selfCols(pj(p.self_scores))]; }) });
 
   // 5. DMV market scan (internal ratings).

@@ -1544,7 +1544,7 @@ async function t(name, fn) {
     assert.strictEqual((await req("owner1", "POST", `/api/clients/${deal}/growth-plan`, {})).data.made, 0, "running again adds nothing");
     const gpt = (await Q.query("SELECT data FROM hub_docs WHERE path = 'tasks' AND id LIKE $1 AND NOT deleted", ["gp-" + deal + "-%"])).rows.map((r) => r.data);
     assert.ok(gpt.some((t) => t.seat === "Board chair" && /100% board giving/.test(t.title)));
-    assert.ok((await req("anon", "GET", "/api/client/" + token)).data.projects.some((p) => /^Growth Plan: /.test(p.name)), "the client sees the Growth Plan project");
+    assert.ok((await req("anon", "GET", "/api/client/" + token)).data.projects.some((p) => /^What to build next: /.test(p.name)), "the client sees the Growth Plan project");
     await req("x", "POST", "/api/admin/ios-sync", { orgId: 777, externalRef: deal, overall: 62 }, { "X-Admin-Token": "test-token" });
     assert.strictEqual((await req("anon", "GET", "/api/client/" + token)).data.growth.score, 14, "a sync without growth keeps the last one");
     // Legacy Readiness: arrives from InstitutionalOS and shows to the client; a sync without it keeps it.

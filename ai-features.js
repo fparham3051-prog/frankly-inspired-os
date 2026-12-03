@@ -74,7 +74,7 @@ async function dealContext(pool, id) {
     `Organization: ${p.org || p.name}. Contact: ${contact.name || "unknown"}${contact.title ? ", " + contact.title : ""}${contact.email ? " <" + contact.email + ">" : ""}.`,
     `Stage: ${p.stage}. Offer: ${p.track}. Deal value: ${p.deal_value || 0}. Next step: ${p.next_step || "none"}${p.next_step_date ? " on " + p.next_step_date : ""}. Source: ${p.source || "unknown"}. Situation they named: ${p.trigger_key || "none"}.`,
     selfText(p.self_scores),
-    p.ios_overall != null ? `InstitutionalOS verified Health Index ${Math.round(p.ios_overall)}${p.ios_decision ? ", decision " + p.ios_decision : ""}${p.ios_constraint ? ", gap that will break first: " + p.ios_constraint : ""}.` : "",
+    p.ios_overall != null ? `InstitutionalOS verified overall score ${Math.round(p.ios_overall)}${p.ios_decision ? ", decision " + p.ios_decision : ""}${p.ios_constraint ? ", gap that will break first: " + p.ios_constraint : ""}.` : "",
     p.notes ? "Deal notes:\n" + clip(p.notes, 4000) : "",
     pros.length ? "What came in with the lead:\n" + pros.map((x) => clip(x.notes, 2500)).join("\n---\n") : "",
     scanText(scan),
@@ -183,7 +183,7 @@ What the system already knows:
 ${text}
 ${context ? "\nThe principal's note: " + clip(context, 2000) : ""}
 
-Score each of the seven areas 0-100 (0-39 fragile, 40-59 developing, 60-79 established, 80-100 strong) ONLY from evidence in the documents or the facts above. For each: the score, confidence (low/medium/high), two to four evidence points each citing the document name (and page or section when visible), and what's missing to be sure. Then propose the gap that will break first (the one area most likely to break first and hold back the rest): name, why, evidence for, evidence against, confidence. Then a draft constraint memo (four to six short paragraphs, plain text, to the executive director and board). Then a draft 90-Day Improvement Plan: three to six actions, each with an owner role, a due week (1-13), and the evidence that will show it's done. Finally, five questions the principal should ask to verify.
+Score each of the seven areas 0-100 (0-39 fragile, 40-59 developing, 60-79 established, 80-100 strong) ONLY from evidence in the documents or the facts above. For each: the score, confidence (low/medium/high), two to four evidence points each citing the document name (and page or section when visible), and what's missing to be sure. Then propose the gap that will break first (the one area most likely to break first and hold back the rest): name, why, evidence for, evidence against, confidence. Then a draft constraint memo (four to six short paragraphs, plain text, to the executive director and board). Then a draft 90-Day Plan: three to six actions, each with an owner role, a due week (1-13), and the evidence that will show it's done. Finally, five questions the principal should ask to verify.
 
 Areas: ${AREAS.map((a) => a[0] + " = " + a[1]).join("; ")}.
 

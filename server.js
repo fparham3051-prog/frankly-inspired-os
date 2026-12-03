@@ -1990,7 +1990,7 @@ async function demoAutoseed() {
     const n = (await pool.query("SELECT count(*)::int AS n FROM pipeline")).rows[0].n;
     const args = [path.join(__dirname, "scripts", "demo-seed.js"), "http://127.0.0.1:" + PORT];
     if (n > 0) {
-      // A copy loaded before the loader marked Growth Plan progress: catch its untouched Growth Plan up, once.
+      // A copy loaded before the loader marked progress on "What to build next": catch it up, once.
       const gp = (await pool.query(`SELECT p.id FROM hub_docs p WHERE p.path = 'projects' AND p.id LIKE 'gp-%' AND NOT p.deleted
         AND EXISTS (SELECT 1 FROM hub_docs t WHERE t.path = 'tasks' AND t.id LIKE p.id || '-%' AND NOT t.deleted)
         AND NOT EXISTS (SELECT 1 FROM hub_docs t WHERE t.path = 'tasks' AND t.id LIKE p.id || '-%' AND NOT t.deleted AND COALESCE(t.data->>'status', '') <> 'unassigned')
@@ -2003,8 +2003,13 @@ async function demoAutoseed() {
         else {
           // Samples loaded before Legacy Readiness existed: add it, once.
           const noLegacy = (await pool.query("SELECT count(*)::int AS n FROM pipeline WHERE source = 'Demo data' AND ios_org_id IS NOT NULL AND COALESCE(ios_legacy, '') = ''")).rows[0].n;
-          if (!noLegacy) return console.log("Demo autoseed: pipeline already has records; skipping.");
-          args.push("--legacy-only");
+          if (noLegacy) args.push("--legacy-only");
+          else {
+            // Samples loaded before the Dec 2026 wording: rename and resend, once.
+            const oldWords = (await pool.query("SELECT count(*)::int AS n FROM hub_docs WHERE path = 'projects' AND NOT deleted AND data->>'name' LIKE 'Growth Plan: %'")).rows[0].n;
+            if (!oldWords) return console.log("Demo autoseed: pipeline already has records; skipping.");
+            args.push("--one-language");
+          }
         }
       }
     }

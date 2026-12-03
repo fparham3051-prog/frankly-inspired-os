@@ -97,7 +97,7 @@
       '<h4 class="settings-h4">Proposed gap that will break first: ' + esc(c.name || AREA[c.area] || "") + (c.confidence ? " (" + esc(c.confidence) + " confidence)" : "") + "</h4><p>" + esc(c.why) + "</p>" +
       '<div class="fd-grid"><div><strong>Evidence for</strong>' + list(c.evidenceFor) + "</div><div><strong>Evidence against</strong>" + list(c.evidenceAgainst) + "</div></div>" +
       '<h4 class="settings-h4">Draft memo on the gap <button type="button" class="btn secondary fd-sm aix-copy" data-copy="memo">Copy</button></h4><div class="ai-doc" data-copy-src="memo">' + lines(dg.memo) + "</div>" +
-      '<h4 class="settings-h4">Draft 90-Day Improvement Plan <button type="button" class="btn secondary fd-sm aix-copy" data-copy="plan">Copy</button></h4><div data-copy-src="plan"><ol>' + (dg.plan || []).map(function (p) { return "<li>" + esc(p.action) + ' <span class="fd-small fd-dim">(' + esc(p.owner) + ", week " + esc(p.week) + "; done when: " + esc(p.evidence) + ")</span></li>"; }).join("") + "</ol></div>" +
+      '<h4 class="settings-h4">Draft 90-Day Plan <button type="button" class="btn secondary fd-sm aix-copy" data-copy="plan">Copy</button></h4><div data-copy-src="plan"><ol>' + (dg.plan || []).map(function (p) { return "<li>" + esc(p.action) + ' <span class="fd-small fd-dim">(' + esc(p.owner) + ", week " + esc(p.week) + "; done when: " + esc(p.evidence) + ")</span></li>"; }).join("") + "</ol></div>" +
       '<h4 class="settings-h4">Questions to verify</h4>' + list(dg.questions);
   }
   function fileToB64(f) {

@@ -195,12 +195,12 @@ async function buildMorning(pool, jobRegistry) {
   // Money: sent and unpaid.
   const inv = await q(pool, "SELECT i.amount, i.due_date, p.org, p.name FROM invoices i JOIN pipeline p ON p.id = i.pipeline_id WHERE i.archived_at IS NULL AND i.status = 'sent' ORDER BY i.due_date");
   out.money = { outstanding: inv.reduce((t, i) => t + (Number(i.amount) || 0), 0), overdue: inv.filter((i) => i.due_date && i.due_date < today).map((i) => ({ who: i.org || i.name, amount: Number(i.amount) || 0, due: i.due_date })), dueThisWeek: inv.filter((i) => i.due_date >= today && i.due_date <= in7).map((i) => ({ who: i.org || i.name, amount: Number(i.amount) || 0, due: i.due_date })) };
-  // InstitutionalOS clients: what each 90-Day Improvement Plan needs.
+  // InstitutionalOS clients: what each 90-Day Plan needs.
   const clients = [];
   for (const d of await q(pool, "SELECT org, name, ios_plan, ios_record FROM pipeline WHERE archived_at IS NULL AND ios_org_id IS NOT NULL")) {
     let plan = null, rec = {}; try { plan = JSON.parse(d.ios_plan || "null"); } catch (e) { /* none */ } try { rec = JSON.parse(d.ios_record || "{}") || {}; } catch (e) { /* none */ }
     const who = d.org || d.name;
-    if (!plan || !plan.startDate) { if (rec.verifiedConstraint) clients.push({ who, need: "Write the 90-Day Improvement Plan" }); continue; }
+    if (!plan || !plan.startDate) { if (rec.verifiedConstraint) clients.push({ who, need: "Write the 90-Day Plan" }); continue; }
     // The end of the path: closing the engagement, then a check-in a year later.
     if (plan.closeDue) clients.push({ who, need: "Close the engagement (final summary, story permission, one-year check-in)" });
     if (plan.yearCheckinDue) clients.push({ who, need: "One-year check-in due: rescore and log what happened" });

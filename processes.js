@@ -54,9 +54,9 @@ const STARTER = [
       s("Engagement letter signed; Diagnostic invoice sent", 0), s("Link the deal to InstitutionalOS (Link to InstitutionalOS on the deal)", 1),
       s("Intake with the executive director (and board chair): the decision and its date", 5), s("Request evidence: 990s, budget, policies, org chart, how work actually runs", 5),
       s("Send the leader survey to the executive director, board, and senior staff", 7), s("Score the seven areas on evidence, with a note for each", 21),
-      s("Confirm the binding constraint and write the memo", 24), s("Draft the 90-Day Improvement Plan: three to six actions, each with an owner, a date, and its evidence", 26),
+      s("Confirm the gap that will break first and write the memo", 24), s("Draft the 90-Day Plan: three to six actions, each with an owner, a date, and its evidence", 26),
       s("Hold the readout with leadership and open the client portal", 28), s("Book the 90-day review", 28)] },
-  { name: "90-day plan and weekly check-ins", area: "institutionalos", suggestOn: "pipeline:engaged", usedWhen: "A client starts working their 90-Day Improvement Plan.",
+  { name: "90-day plan and weekly check-ins", area: "institutionalos", suggestOn: "pipeline:engaged", usedWhen: "A client starts working their 90-Day Plan.",
     purpose: "Keep the plan moving week to week and end the 90 days with evidence, not impressions.", steps: [
       s("Turn on weekly check-in reminders in the portal and agree the weekday", 0), s("First weekly check-in done", 7),
       s("Unblock anything marked blocked within a week", 14), s("Month one: does the diagnosis still hold?", 30), s("Month two: does the diagnosis still hold?", 60),

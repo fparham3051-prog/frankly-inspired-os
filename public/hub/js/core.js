@@ -25,7 +25,7 @@ const STATUSES = [
   {id:'review',      name:'In review',   def:'Done by owner, waiting on a second look.', who:'Whoever assigned it approves.'},
   {id:'done',        name:'Done',        def:'Finished and accepted.', who:'Owner or reviewer.'}
 ];
-const OFFERS = {BUILD:'Formation Readiness', FUND:'Grant Readiness', SUSTAIN:'Institutional Durability'};
+const OFFERS = {BUILD:'Build Diagnostic', FUND:'Fund Diagnostic', SUSTAIN:'Sustain Diagnostic'};
 const PALETTE = ['#1d3461','#c27a1f','#2a7473','#2c7a57','#7a3e8c','#a33d5a','#4a6b8a','#8a6a2a'];
 const BLOCKS = [
   {f:'Faith',   s:'06:00', e:'07:00', label:'Devotional'},

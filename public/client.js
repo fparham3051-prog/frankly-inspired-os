@@ -28,7 +28,7 @@
     const g = W.growth;
     if (!g) return "";
     const moved = g.baseline && g.baseline.score !== g.score ? ` That's ${g.score > g.baseline.score ? "up" : "down"} ${Math.abs(g.score - g.baseline.score)} from where you started.` : "";
-    return `<div class="card"><h2>Your Growth Pathway</h2>
+    return `<div class="card"><h2>Your path and stage</h2>
       <p>You're at <b>stage ${esc(g.stage)}, ${esc(g.stageName)}</b>. Stage Readiness Score: <b>${esc(g.score)} of ${esc(g.outOf)}</b> (${esc(String(g.band || "").toLowerCase())}).${moved}</p>
       <p class="small">${g.pillars.map((p) => esc(p.name) + " " + esc(p.score) + "/4").join(" · ")}</p>
       ${g.nextHires.length ? `<p><b>What to build next:</b> ${g.nextHires.map(esc).join("; ")}</p>` : ""}
@@ -47,12 +47,12 @@
 
   function overview() {
     const p = W.plan;
-    return `${p ? `<div class="card"><h2>Your 90-Day Improvement Plan</h2>
+    return `${p ? `<div class="card"><h2>Your 90-Day Plan</h2>
       ${p.target ? `<p><b>Target:</b> ${esc(p.target)}</p>` : ""}${p.baseline ? `<p class="muted small">Where you started: ${esc(p.baseline)}</p>` : ""}
       <p class="small">${p.actionsDone} of ${p.actionsTotal} actions done${p.actionsBlocked ? ` · ${p.actionsBlocked} waiting on something` : ""}${p.actionsOverdue ? ` · ${p.actionsOverdue} past due` : ""}</p>${bar(p.actionsDone, p.actionsTotal)}
       ${p.next ? `<p><b>Next:</b> ${esc(p.next)}</p>` : ""}
       <p class="small muted">Started ${day(p.startDate)}${p.review90On ? ` · 90-day review ${p.review90Done ? "held" : day(p.review90On)}` : ""}${p.reassessOn ? ` · six-month reassessment ${p.reassessDone ? "held" : day(p.reassessOn)}` : ""}</p></div>`
-      : `<div class="card"><h2>Your plan</h2><p class="muted">Your 90-Day Improvement Plan will show here once it's set.</p>${W.constraint ? `<p><b>What we're working on:</b> ${esc(W.constraint)}</p>` : ""}</div>`}
+      : `<div class="card"><h2>Your plan</h2><p class="muted">Your 90-Day Plan will show here once it's set.</p>${W.constraint ? `<p><b>What we're working on:</b> ${esc(W.constraint)}</p>` : ""}</div>`}
     ${growth()}
     ${legacyCard()}
     <div class="stats">

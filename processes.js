@@ -62,9 +62,9 @@ const STARTER = [
       s("Unblock anything marked blocked within a week", 14), s("Month one: does the diagnosis still hold?", 30), s("Month two: does the diagnosis still hold?", 60),
       s("90-day review: what moved, with the evidence logged", 90), s("Decide together: next plan, retainer, or close out", 92)] },
   { name: "Closing out an engagement", area: "consulting", suggestOn: "pipeline:graduated", usedWhen: "An engagement ends.",
-    purpose: "End well: paid, thanked, learned from, and set up for the six-month reassessment.", steps: [
+    purpose: "End well: paid, thanked, learned from, and set up for the first quarterly re-score.", steps: [
       s("Final invoice sent", 0), s("Ask for feedback (the website's feedback form)", 3), s("Ask permission to use the work as a case study (named or anonymous)", 7),
-      s("Set the six-month reassessment date", 7), s("Final invoice paid", 15), s("Thank-you note with a referral ask", 14)] },
+      s("Set the first quarterly re-score date", 7), s("Final invoice paid", 15), s("Thank-you note with a referral ask", 14)] },
   { name: "Monthly invoicing and close", area: "operations", suggestOn: "month:end", usedWhen: "The last week of every month.",
     purpose: "Every invoice out, every payment recorded, and the month's numbers in front of you.", steps: [
       s("Send retainer and milestone invoices", 0), s("Follow up anything overdue (Money due on Today)", 3), s("Record payments received", 5),

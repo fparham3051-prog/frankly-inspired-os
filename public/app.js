@@ -71,7 +71,7 @@
   // step every 90-day plan includes.
   var MODULE_NAME_SUGGESTIONS = [
     "Governing Foundation", "Build Before the Ask", "Fundraising Fluency", "Zero to Portfolio", "Funding Pathway Finder",
-    "Diagnostic: evidence review (all seven dimensions)", "Diagnostic: binding-constraint memo", "Diagnostic: 90-Day Improvement Plan with Candid Seal step", "Diagnostic: readout session", "90-day reassessment",
+    "Diagnostic: evidence review (all seven dimensions)", "Diagnostic: memo on the gap that will break first", "Diagnostic: 90-Day Plan with Candid Seal step", "Diagnostic: readout session", "90-day reassessment",
     "Strategy and Positioning", "Program and Impact Evidence", "Revenue and Financial Health", "Leadership and Organizational Capacity", "Operations and Infrastructure", "Partnerships and Ecosystem", "Governance and Risk",
     "Candid Seal: next level"
   ];
@@ -914,7 +914,7 @@
       var pl = p.ios.plan || null;
       var rec = p.ios.record || {};
       if(!pl || !pl.startDate){
-        if(rec.verifiedConstraint) items.push({ rank: 2, who: who, what: "Constraint confirmed; write the 90-Day Improvement Plan" });
+        if(rec.verifiedConstraint) items.push({ rank: 2, who: who, what: "Constraint confirmed; write the 90-Day Plan" });
         return;
       }
       if(pl.active === false) return;

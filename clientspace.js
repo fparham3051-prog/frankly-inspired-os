@@ -5,7 +5,7 @@
 // workspace: no account or password, just a long random link Franklin sends
 // and can revoke at any time. The workspace shows, for that one client only:
 //
-//   the 90-Day Improvement Plan's progress (from InstitutionalOS)
+//   the 90-Day Plan's progress (from InstitutionalOS)
 //   the projects and tasks Franklin shares (projects linked to the deal;
 //     any project can be hidden from the client)
 //   the conversation with Franklin's team: on = "with:<deal id>" in the hub.
@@ -46,7 +46,7 @@ async function names(pool) {
   return (uid) => m.get(uid) || ORGINFO.info().leaderName;
 }
 
-// The Growth Pathway as InstitutionalOS last sent it, trimmed to what the client may see.
+// Path and stage as InstitutionalOS last sent it, trimmed to what the client may see.
 // The client's path (messaging system, Nov 2026): the Diagnostic stage set on the
 // deal wins; otherwise the growth stage suggests one (1 Build, 2 Fund, 3+ Sustain).
 const PATHS = {
@@ -205,7 +205,7 @@ function mount(app, { pool, requireAuth }) {
     await hub.applyOp({ path: "msgs", id, data: { on, parent, text: clip(text, 8000), at: new Date().toISOString(), mentions: [] } }, me);
     res.json({ ok: true, id });
   });
-  // Turn the Growth Pathway's next steps into a project the client sees, one task each.
+  // Turn the path and stage next steps into a project the client sees, one task each.
   // Safe to run again: tasks already made are left as they are (ids come from the text).
   app.post("/api/clients/:deal/growth-plan", requireAuth, async (req, res) => {
     if (!staff(req, res)) return;
@@ -213,13 +213,13 @@ function mount(app, { pool, requireAuth }) {
     const d = (await pool.query("SELECT id, org, name, ios_growth FROM pipeline WHERE id = $1 AND archived_at IS NULL", [req.params.deal])).rows[0];
     if (!d) return res.status(404).json({ error: "No such client." });
     const g = growthFor(json(d.ios_growth, null));
-    if (!g) return res.status(400).json({ error: "No Growth Pathway yet. Score the client in InstitutionalOS (Growth Pathway panel) first." });
+    if (!g) return res.status(400).json({ error: "No path and stage yet. Score the client in InstitutionalOS (Path and stage panel) first." });
     const me = await hub.meFor(req.session), pid = "gp-" + d.id;
     const proj = (await pool.query("SELECT data FROM hub_docs WHERE path = 'projects' AND id = $1 AND NOT deleted", [pid])).rows[0];
     if (!proj) {
       await hub.applyOp({ path: "projects", id: pid, data: {
-        name: "Growth Plan: " + clip(d.org || d.name || "client", 120), eng: d.id, owner: me.uid, status: "on_track", color: "#B28E42",
-        desc: "Next steps from the Growth Pathway (stage " + g.stage + ", " + g.stageName + "). Each task names the seat that owns it.",
+        name: "What to build next: " + clip(d.org || d.name || "client", 120), eng: d.id, owner: me.uid, status: "on_track", color: "#B28E42",
+        desc: "Next steps from your path and stage (stage " + g.stage + ", " + g.stageName + "). Each task names the seat that owns it.",
         sections: [{ id: "hires", name: "Next hires" }, { id: "fund", name: "Fundraising" }, { id: "board", name: "Board" }],
         start: new Date().toISOString().slice(0, 10), due: "", fields: [], files: [], updates: [], doc: "", form: { on: false, intro: "" }, created: new Date().toISOString(), createdBy: me.uid
       } }, me);

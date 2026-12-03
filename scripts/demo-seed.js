@@ -17,7 +17,7 @@ if (!/^https?:\/\//.test(BASE) || !process.env.DEMO_PASSWORD || !process.env.DEM
 }
 const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const crypto = require("crypto");
-// Growth Plan tasks partway done. Ids match the growth-plan endpoint (sha1 of the title).
+// "What to build next" tasks partway done. Ids match the growth-plan endpoint (sha1 of the title).
 const GROWTH_PROGRESS = [
   { section: "hires", seat: "Executive director", title: "Plan and fund the hire: Operations / admin coordinator", status: "in_progress", due: 21 },
   { section: "fund", seat: "Development lead", title: "Fundraising move: Build the system: a grants calendar, two appeals a year, a second-gift program, mid-level donors, and the ED's first $10K+ asks", status: "in_progress", due: 30 },
@@ -50,9 +50,9 @@ const LEGACY = {
 const CLIENTS = [
   { org: "Maple Street Literacy Project", name: "Renee Alvarez", email: "renee@maplestreet.example", stage: "engaged", track: "institutionalos", dealValue: 2500, nextStep: "90-day review", nextStepDate: day(12),
     plan: { startDate: day(-60), target: "Three new foundation funders in active conversation", baseline: "One funder provides 62% of revenue", actionsTotal: 6, actionsDone: 4, actionsBlocked: 0, actionsOverdue: 0, review90On: day(30), nextAction: { text: "Send the board the list of 20 aligned funders" } },
-    comparison: { baselineDate: day(-75), baselineLabel: "At the Diagnostic", overallBefore: 48, overallAfter: 63, overallChange: 15, dimensions: [{ name: "Revenue and Financial Health", before: 31, after: 54, change: 23 }, { name: "Board and Governance", before: 52, after: 61, change: 9 }, { name: "Leadership and Succession", before: 55, after: 58, change: 3 }, { name: "Programs and Evidence", before: 60, after: 66, change: 6 }] },
+    comparison: { baselineDate: day(-75), baselineLabel: "At the Diagnostic", overallBefore: 48, overallAfter: 63, overallChange: 15, dimensions: [{ name: "Revenue and Financial Health", before: 31, after: 54, change: 23 }, { name: "Strategy and Positioning", before: 52, after: 69, change: 17 }, { name: "Operations and Infrastructure", before: 47, after: 64, change: 17 }, { name: "Partnerships and Ecosystem", before: 54, after: 68, change: 14 }, { name: "Program and Impact Evidence", before: 56, after: 67, change: 11 }, { name: "Leadership and Organizational Capacity", before: 52, after: 63, change: 11 }, { name: "Governance and Risk", before: 52, after: 61, change: 9 }] },
     constraint: "Revenue depends on one funder", overall: 63,
-    // The Growth Pathway, matching the InstitutionalOS sample portal (stage 2, 10 -> 14 of 20).
+    // Path and stage, matching the website's sample workspace (InstitutionalOS sample-portal.json: stage 2, 10 -> 14 of 20, overall 48 -> 63).
     growth: { stage: 2, stageName: "Emerging", score: 14, outOf: 20, band: "Strengthen before adding staff", baseline: { stage: 2, score: 10, at: day(-90) },
       nextStage: { stage: 3, name: "Established", at: 1000000 },
       pillars: [{ name: "Structure", score: 2 }, { name: "Money", score: 3 }, { name: "Fundraising", score: 3 }, { name: "Board", score: 2 }, { name: "Compliance", score: 4 }],
@@ -66,7 +66,7 @@ const CLIENTS = [
 ];
 
 // Two more sample clients, one for each of the other Diagnostic stages (Maple Street is Fund).
-// Build = Formation Readiness; Sustain = Institutional Durability. All fictional.
+// Build Diagnostic ($2,000) and Sustain Diagnostic ($2,500), as on the website. All fictional.
 const STAGE_CLIENTS = {
   "Harbor Food Collective": { key: "b", label: "Build", orgId: 990002, decision: "Build",
     constraint: "Governance isn't in place yet: a board of four, no policies, and the founder signs every check", overall: 49,
@@ -127,17 +127,17 @@ async function fillStageClient(org, id) {
   const gp = await call("POST", `/api/clients/${id}/growth-plan`, {});
   await call("POST", "/api/hub/write", { ops: stageProgressOps(gp.project, c.growthProgress) });
   const link = await call("POST", `/api/clients/${id}/access`, { name: base.name, email: base.email });
-  console.log(`  ${c.label} sample: ${org}, growth plan ${gp.total} tasks`);
+  console.log(`  ${c.label} sample: ${org}, what to build next: ${gp.total} tasks`);
   return link.url;
 }
 
 (async () => {
   await call("POST", "/api/login", { password: process.env.DEMO_PASSWORD });
   const only = (process.argv.find((a) => a.startsWith("--progress-only=")) || "").split("=")[1];
-  if (only) { // Catch an existing demo copy's Growth Plan up; touches only those task records.
-    if (!/^gp-[\w-]+$/.test(only)) { console.error("Bad Growth Plan id."); process.exit(1); }
+  if (only) { // Catch an existing demo copy's "What to build next" project up; touches only those task records.
+    if (!/^gp-[\w-]+$/.test(only)) { console.error("Bad project id."); process.exit(1); }
     await call("POST", "/api/hub/write", { ops: growthProgressOps(only) });
-    return console.log("Growth Plan progress added (" + only + ").");
+    return console.log("Progress added (" + only + ").");
   }
   const state = await call("GET", "/api/state");
   if (process.argv.includes("--legacy-only")) { // An existing demo copy: add Legacy Readiness, resending each sample's own data.
@@ -150,6 +150,21 @@ async function fillStageClient(org, id) {
       done.push(org + " " + LEGACY[org].met + " of 6");
     }
     return console.log("Legacy Readiness added: " + (done.join(", ") || "no filled samples found"));
+  }
+  if (process.argv.includes("--one-language")) { // An existing demo copy: the Dec 2026 wording and the Maple Street numbers the website shows.
+    const sync = await call("GET", "/api/hub/sync?since=0");
+    const ops = [];
+    for (const d of sync.docs || []) {
+      if (d.path !== "projects" || !d.data || !/^Growth Plan: /.test(d.data.name || "")) continue;
+      ops.push({ path: "projects", id: d.id, base: d.t, changed: ["name", "desc"], data: Object.assign({}, d.data, { name: d.data.name.replace(/^Growth Plan: /, "What to build next: "), desc: String(d.data.desc || "").replace("Next steps from the Growth Pathway", "Next steps from your path and stage") }) });
+    }
+    const byId = Object.fromEntries((sync.docs || []).filter((d) => d.path === "tasks" && d.data).map((d) => [d.id, d]));
+    const fix = { "demo-t2": { title: "Board members each name two introductions" }, "demo-t3": { title: "Draft the case for support with reading outcomes", status: "done", done: true, doneAt: day(-4), due: undefined }, "demo-t4": { title: "First meetings with three new funders" } };
+    for (const [id, ch] of Object.entries(fix)) if (byId[id]) ops.push({ path: "tasks", id, base: byId[id].t, changed: Object.keys(ch), data: JSON.parse(JSON.stringify(Object.assign({}, byId[id].data, ch))) });
+    if (ops.length) await call("POST", "/api/hub/write", { ops });
+    const c = CLIENTS[0], row = (state.pipeline || []).find((r) => r.org === c.org && /Demo data/.test(r.source || ""));
+    if (row) await call("POST", "/api/admin/ios-sync", { orgId: 990001, externalRef: row.id, overall: c.overall, decision: "Fund", record: { verifiedConstraint: c.constraint }, plan: c.plan, comparison: c.comparison, growth: c.growth, legacy: LEGACY[c.org] }, { "X-Admin-Token": process.env.DEMO_TOKEN });
+    return console.log("One language: " + ops.length + " hub changes; Maple Street scores " + (row ? "resent" : "not found") + ".");
   }
   if (process.argv.includes("--upgrade")) { // An existing demo copy: add the Build and Sustain samples if they aren't filled yet.
     const out = [];
@@ -185,20 +200,20 @@ async function fillStageClient(org, id) {
   const ops = [
     { path: "projects", id: "demo-funders", data: { name: "Funder pipeline build", eng: maple, status: "on_track", due: day(30), sections: [{ id: "s1", name: "Research" }, { id: "s2", name: "Outreach" }], fields: [], files: [], updates: [] } },
     { path: "tasks", id: "demo-t1", data: { title: "List 20 aligned foundations", project: "demo-funders", section: "s1", status: "done", done: true, doneAt: day(-20), owner: "u0" } },
-    { path: "tasks", id: "demo-t2", data: { title: "Board members each name three contacts", project: "demo-funders", section: "s1", status: "done", done: true, doneAt: day(-9), owner: "u0" } },
-    { path: "tasks", id: "demo-t3", data: { title: "Draft the case for support", project: "demo-funders", section: "s2", status: "in_progress", due: day(7), owner: "u0" } },
-    { path: "tasks", id: "demo-t4", data: { title: "First five introduction emails", project: "demo-funders", section: "s2", status: "todo", due: day(14), owner: "u0" } },
+    { path: "tasks", id: "demo-t2", data: { title: "Board members each name two introductions", project: "demo-funders", section: "s1", status: "done", done: true, doneAt: day(-9), owner: "u0" } },
+    { path: "tasks", id: "demo-t3", data: { title: "Draft the case for support with reading outcomes", project: "demo-funders", section: "s2", status: "done", done: true, doneAt: day(-4), owner: "u0" } },
+    { path: "tasks", id: "demo-t4", data: { title: "First meetings with three new funders", project: "demo-funders", section: "s2", status: "todo", due: day(14), owner: "u0" } },
     { path: "msgs", id: "demo-m1", data: { on: "with:" + maple, text: "Could we add the Lee Family Foundation? Our board chair knows their director.", at: day(-8) + "T15:00:00.000Z", via: "client", guest: "Renee Alvarez", mentions: [] } },
     { path: "msgs", id: "demo-m2", data: { on: "with:" + maple, parent: "demo-m1", text: "Yes. Adding them, and we'll ask your chair for a warm introduction this month.", at: day(-8) + "T17:30:00.000Z", decision: { by: "demo", at: now }, mentions: [] } }
   ];
   await call("POST", "/api/hub/write", { ops });
-  // The Growth Pathway's next steps as a Growth Plan project the client sees.
+  // Path and stage: its next steps become a "What to build next" project the client sees.
   const gp = await call("POST", `/api/clients/${maple}/growth-plan`, {});
-  console.log("  growth plan", gp.made, "tasks");
-  // Show the Growth Plan underway (about 60 days in), not freshly made: 2 done, 2 in progress.
+  console.log("  what to build next:", gp.made, "tasks");
+  // Show that plan underway (about 60 days in), not freshly made: 2 done, 2 in progress.
   const progress = growthProgressOps(gp.project);
   await call("POST", "/api/hub/write", { ops: progress });
-  console.log("  growth plan progress", progress.length, "tasks updated");
+  console.log("  what to build next: progress on", progress.length, "tasks");
   const link = await call("POST", `/api/clients/${maple}/access`, { name: "Renee Alvarez", email: "renee@maplestreet.example" });
   const more = [];
   for (const org of Object.keys(STAGE_CLIENTS)) more.push(STAGE_CLIENTS[org].label + " (" + org + "): " + await fillStageClient(org, ids[org]));

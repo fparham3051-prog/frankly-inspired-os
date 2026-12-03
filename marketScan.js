@@ -15,6 +15,7 @@
 // Everything runs inside the FIOS server, one ProPublica request at a time,
 // and resumes where it left off (Render's free tier sleeps when idle).
 
+const { predict, accuracy, checkupResult } = require("./predictor");
 const IRS_BMF_URL = (st) => `https://www.irs.gov/pub/irs-soi/eo_${st}.csv`;
 const PP_ORG_URL = (ein) => `https://projects.propublica.org/nonprofits/api/v2/organizations/${ein}.json`;
 
@@ -332,6 +333,7 @@ function setup(app, { pool, requireAuth, requireAdminScope, ppUserAgent, newId, 
       growth: r.growth_flag || "", situation: r.situation || "", situationLabel: SITUATIONS[r.situation] || "", fit: r.fit || 0,
       status: r.status || "new", notes: r.notes || "", prospectId: r.prospect_id || null, iosOrgId: r.ios_org_id || null,
       enrichedAt: r.enriched_at, enrichError: r.enrich_error || "", signals: sig,
+      prediction: predict(sig, r),
       propublica: `https://projects.propublica.org/nonprofits/organizations/${r.ein}`,
     };
   }
@@ -364,15 +366,29 @@ function setup(app, { pool, requireAuth, requireAdminScope, ppUserAgent, newId, 
       res.json({ total: c.n, orgs: rows.map(rowOut) });
     } catch (e) { console.error(e); res.status(500).json({ error: "could not load organizations" }); }
   });
+  // How the 990 predictor did against real Check-ups: scan organizations
+  // whose prospect (linked, or with the same organization name) has a result.
+  app.get("/api/market-scan/predictor", requireAuth, async (req, res) => {
+    try {
+      const { rows } = await pool.query(`SELECT m.*, p.notes AS p_notes, p.org_stage AS p_stage, p.status AS p_status
+        FROM market_orgs m JOIN prospects p ON p.id = m.prospect_id OR (m.prospect_id IS NULL AND lower(p.org) = lower(m.name) AND p.org <> '')
+        WHERE m.signals IS NOT NULL AND m.signals <> ''`);
+      const pairs = rows.map((r) => {
+        const actual = checkupResult({ notes: r.p_notes, org_stage: r.p_stage });
+        return { ein: r.ein, name: r.name, predicted: predict(JSON.parse(r.signals), r), actualPath: actual.path, actualGap: actual.gap, status: r.p_status };
+      });
+      res.json({ ...accuracy(pairs), checkups: pairs.filter((p) => p.actualPath || p.actualGap).map((p) => ({ ein: p.ein, name: p.name, predictedPath: p.predicted.path, actualPath: p.actualPath, predictedGap: p.predicted.gap, actualGap: p.actualGap })) });
+    } catch (e) { console.error(e); res.status(500).json({ error: "could not check the predictor" }); }
+  });
   app.get("/api/market-scan/export.csv", requireAuth, async (req, res) => {
     const { rows } = await pool.query(`SELECT * FROM market_orgs ${req.query.schools === "1" ? "" : "WHERE NOT " + SCHOOL_CODES_SQL} ORDER BY fit DESC NULLS LAST, bmf_revenue DESC`);
     const q = (v) => '"' + String(v === null || v === undefined ? "" : v).replace(/"/g, '""') + '"';
-    const head = ["EIN", "Name", "City", "State", "Area", "NTEE", "Program area", "Latest revenue", "Latest filed year", "Public financial score", "Reserve months", "Deficit years (last 3)", "Revenue change", "Growth signal", "Likely situation", "Fit", "Status", "Notes", "ProPublica"];
+    const head = ["EIN", "Name", "City", "State", "Area", "NTEE", "Program area", "Latest revenue", "Latest filed year", "Public financial score", "Reserve months", "Deficit years (last 3)", "Revenue change", "Growth signal", "Likely situation", "Predicted path", "Path confidence", "Predicted stage", "Gap that will break first (predicted)", "Likelihood to buy", "Fit", "Status", "Notes", "ProPublica"];
     const lines = [head.map(q).join(",")].concat(rows.map((r) => {
-      const o = rowOut(r), s = o.signals || {};
+      const o = rowOut(r), s = o.signals || {}, P = o.prediction || {};
       return [o.ein, o.name, o.city, o.state, o.area, o.ntee, o.nteeGroup, s.revenue ?? o.bmfRevenue, s.latestYear ?? "", o.publicScore ?? "",
         s.reserveMonths != null ? s.reserveMonths.toFixed(1) : "", s.deficitYears ?? "", s.revenueChange != null ? Math.round(s.revenueChange * 100) + "%" : "",
-        o.growth, o.situationLabel, o.fit, o.status, o.notes, o.propublica].map(q).join(",");
+        o.growth, o.situationLabel, P.path || "", P.confidence || "", P.stage || "", P.gap || "", P.likelihood ? P.likelihood.score + " (" + P.likelihood.band + ")" : "", o.fit, o.status, o.notes, o.propublica].map(q).join(",");
     }));
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", "attachment; filename=dmv-market-scan.csv");

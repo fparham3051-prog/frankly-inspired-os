@@ -1606,6 +1606,9 @@ async function t(name, fn) {
     assert.strictEqual(list.status, 200);
     const o = list.data.orgs[0];
     assert.strictEqual(o.prediction.path, "Fund"); assert.ok(o.prediction.likelihood.score > 0);
+    // An outreach prospect with a suggested path is not a Check-up result and is not counted.
+    await Q.query("INSERT INTO market_orgs (ein, name, city, state, ntee, ruling, signals, growth_flag) VALUES ('990000002','Outreach Only Org','WASHINGTON','DC','P20','201201',$1,'growing') ON CONFLICT (ein) DO NOTHING", [JSON.stringify(sig)]);
+    await Q.query("INSERT INTO prospects (id, name, org, source, status, org_stage, created_at) VALUES ('pred-p2','Sam','Outreach Only Org','market-scan','new','build',$1) ON CONFLICT (id) DO NOTHING", [new Date().toISOString()]);
     const chk = await req("owner1", "GET", "/api/market-scan/predictor");
     assert.strictEqual(chk.status, 200);
     assert.strictEqual(chk.data.path.checked, 1); assert.strictEqual(chk.data.path.matched, 1);

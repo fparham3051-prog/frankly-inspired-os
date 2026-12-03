@@ -372,7 +372,7 @@ function setup(app, { pool, requireAuth, requireAdminScope, ppUserAgent, newId, 
     try {
       const { rows } = await pool.query(`SELECT m.*, p.notes AS p_notes, p.org_stage AS p_stage, p.status AS p_status
         FROM market_orgs m JOIN prospects p ON p.id = m.prospect_id OR (m.prospect_id IS NULL AND lower(p.org) = lower(m.name) AND p.org <> '')
-        WHERE m.signals IS NOT NULL AND m.signals <> ''`);
+        WHERE m.signals IS NOT NULL AND m.signals <> '' AND p.source ~* '(assessment tool|scorecard|check-?up)'`);
       const pairs = rows.map((r) => {
         const actual = checkupResult({ notes: r.p_notes, org_stage: r.p_stage });
         return { ein: r.ein, name: r.name, predicted: predict(JSON.parse(r.signals), r), actualPath: actual.path, actualGap: actual.gap, status: r.p_status };

@@ -2087,6 +2087,7 @@
     return "";
   }
   function loadMarketSummary(){
+    loadPredictorCheck();
     return apiFetch("/api/market-scan" + (document.getElementById("ms-schools") && document.getElementById("ms-schools").checked ? "?schools=1" : "")).then(function(d){
       var st = d.settings || {}, t = d.totals || {};
       if(!MS.summaryLoaded){
@@ -2126,13 +2127,35 @@
     var q = { schools: document.getElementById("ms-schools").checked ? "1" : "", q: v("ms-q"), area: v("ms-area"), type: v("ms-type"), growth: v("ms-growth"), status: v("ms-status"), sort: v("ms-sort"), offset: MS.offset, limit: 100 };
     return Object.keys(q).filter(function(k){ return q[k] !== "" && q[k] !== null; }).map(function(k){ return k + "=" + encodeURIComponent(q[k]); }).join("&");
   }
+  function msPredCell(o){
+    var P = o.prediction;
+    if(!P || !P.available) return '<span class="dim">' + esc(o.situationLabel || "–") + '</span>';
+    return esc(P.path) + ' <span class="dim">(' + esc(P.confidence.toLowerCase()) + ')</span><div class="dim">Likely to buy: ' + esc(P.likelihood.band.toLowerCase()) + ' · ' + P.likelihood.score + '</div>';
+  }
+  function msPredHtml(o){
+    var P = o.prediction;
+    if(!P || !P.available) return '';
+    return '<p><strong>What the filings predict</strong> <span class="dim">(before the Check-up; checked against real results as they come in)</span></p>' +
+      '<p>Path: <strong>' + esc(P.path) + '</strong> (' + esc(P.confidence.toLowerCase()) + ' confidence)' + (P.stage ? ' · Stage: ' + esc(P.stage) : '') + (P.reasons.length ? '<br><span class="dim">Why: ' + esc(P.reasons.join("; ")) + '.</span>' : '') + '</p>' +
+      '<p>Gap that will break first: <strong>' + esc(P.gap) + '</strong>' + (P.gapBasis === "estimate" ? ' <span class="dim">(an estimate; the filings can\'t see this area directly)</span>' : '') + '</p>' +
+      '<p>Likely to buy a Diagnostic: <strong>' + esc(P.likelihood.band) + '</strong> (' + P.likelihood.score + ' of 100)' + (P.likelihood.reasons.length ? '<br><span class="dim">' + esc(P.likelihood.reasons.join("; ")) + '.</span>' : '') + '</p>' +
+      '<div class="table-wrap"><table><thead><tr><th>Check-up area</th><th>Predicted score</th><th>Based on</th></tr></thead><tbody>' +
+      P.dimensions.map(function(d){ return '<tr' + (d.name === P.gap ? ' class="overdue-tag"' : '') + '><td>' + esc(d.name) + '</td><td>' + d.score + '</td><td class="dim">' + esc(d.basis === "estimate" ? "estimate from proxies" : d.basis) + '</td></tr>'; }).join("") +
+      '<tr><td><strong>Overall</strong></td><td><strong>' + P.overall + '</strong></td><td></td></tr></tbody></table></div>';
+  }
+  function loadPredictorCheck(){
+    apiFetch("/api/market-scan/predictor").then(function(a){
+      var el = document.getElementById("ms-predictor"); if(!el) return;
+      el.textContent = a.path.checked ? "Predictor check: the predicted path matched " + a.path.matched + " of " + a.path.checked + " Check-ups" + (a.gap.checked ? "; the gap matched " + a.gap.matched + " of " + a.gap.checked : "") + "." : "Predictor check: no Check-up results from scanned organizations yet. Matches will show here as they come in.";
+    }).catch(function(){});
+  }
   function msRowHtml(o){
     var s = o.signals || {};
     return '<tr class="ms-row" data-ein="' + esc(o.ein) + '" tabindex="0"><td><strong>' + esc(o.name) + '</strong><div class="dim">' + esc([msCity(o.city), o.nteeGroup].filter(Boolean).join(" · ")) + '</div></td>' +
       '<td class="dim">' + esc(o.area) + '</td><td>' + msUsd(s.revenue !== undefined ? s.revenue : o.bmfRevenue) + (s.latestYear ? '<div class="dim">' + s.latestYear + '</div>' : '') + '</td>' +
       '<td>' + (o.publicScore === null ? (o.enrichedAt ? "–" : '<span class="dim">not read yet</span>') : o.publicScore) + '</td>' +
       '<td>' + (o.growth ? '<span class="ms-sig-' + o.growth + (o.growth === "outpacing" ? ' overdue-tag' : '') + '">' + esc(MS_SIGNAL[o.growth] || o.growth) + '</span>' : '') + '</td>' +
-      '<td>' + esc(o.situationLabel || "") + '</td><td>' + esc(MS_STATUS[o.status] || o.status) + '</td></tr>';
+      '<td>' + msPredCell(o) + '</td><td>' + esc(MS_STATUS[o.status] || o.status) + '</td></tr>';
   }
   function msDetailHtml(o){
     var s = o.signals || {}, yrs = s.years || [];
@@ -2142,6 +2165,7 @@
       (yrs.length ? '<div class="table-wrap"><table><thead><tr><th>Year</th><th>Revenue</th><th>Expenses</th><th>Surplus</th><th>Net assets</th><th>Contributions share</th></tr></thead><tbody>' +
         yrs.slice().reverse().map(function(y){ return '<tr><td>' + y.year + '</td><td>' + msUsd(y.revenue) + '</td><td>' + msUsd(y.expenses) + '</td><td>' + msUsd(y.revenue - y.expenses) + '</td><td>' + msUsd(y.netAssets) + '</td><td>' + (y.revenue ? msPct(y.contributions / y.revenue) : "–") + '</td></tr>'; }).join("") +
         '</tbody></table></div>' : '') +
+      msPredHtml(o) +
       (s.observations && s.observations.length ? '<p><strong>What the public record shows, and what to ask</strong></p><ul class="ms-obs">' + s.observations.map(function(x){ return '<li>' + esc(x.text) + '<br><span class="dim">Ask: ' + esc(x.question) + '</span></li>'; }).join("") + '</ul>' : '') +
       '<p class="dim">Public filings can\'t show strategy, program evidence, leadership, operations, partnerships, or governance practice. Ask about those; the Diagnostic verifies them.' + (s.reserveMonths != null ? ' Reserves use net assets, which include restricted funds.' : '') + '</p>' +
       '<div class="form-grid" style="grid-template-columns:1fr 3fr;"><div class="field"><label>Status</label><select class="inline-select ms-status">' + opts + '</select></div>' +
@@ -2168,6 +2192,7 @@
     w.document.write('<!doctype html><title>' + esc(o.name) + ' · conversation brief</title><style>body{font:14px/1.5 Georgia,serif;max-width:720px;margin:32px auto;color:#222}h1{font-size:22px;margin:0}table{border-collapse:collapse;width:100%;margin:12px 0}td,th{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left;font-family:Arial,sans-serif;font-size:12px}.m{color:#666;font-size:12px;font-family:Arial,sans-serif}li{margin-bottom:8px}</style>' +
       '<p class="m">Frankly Inspired · internal conversation brief · public records only · ' + new Date().toLocaleDateString() + '</p><h1>' + esc(o.name) + '</h1><p class="m">' + esc([msCity(o.city) + ", " + o.state, o.nteeGroup, "EIN " + o.ein, o.area].join(" · ")) + '</p>' +
       '<p><strong>Public financial score:</strong> ' + (o.publicScore === null ? "n/a" : o.publicScore + " / 100") + ' &nbsp; <strong>Signal:</strong> ' + esc(MS_SIGNAL[o.growth] || "–") + ' &nbsp; <strong>Likely situation:</strong> ' + esc(o.situationLabel || "–") + '</p>' +
+      (o.prediction && o.prediction.available ? '<p><strong>Predicted from the filings:</strong> ' + esc(o.prediction.path) + ' path (' + esc(o.prediction.confidence.toLowerCase()) + ' confidence), ' + esc(o.prediction.stage) + ' stage. Gap most likely to break first: ' + esc(o.prediction.gap) + '. Likely to buy: ' + esc(o.prediction.likelihood.band.toLowerCase()) + '.</p>' : '') +
       (yrs.length ? '<table><tr><th>Year</th><th>Revenue</th><th>Expenses</th><th>Surplus</th><th>Net assets</th></tr>' + yrs.map(function(y){ return '<tr><td>' + y.year + '</td><td>' + msUsd(y.revenue) + '</td><td>' + msUsd(y.expenses) + '</td><td>' + msUsd(y.revenue - y.expenses) + '</td><td>' + msUsd(y.netAssets) + '</td></tr>'; }).join("") + '</table>' : '') +
       '<h3>What the record shows, and what to ask</h3><ul>' + (s.observations || []).map(function(x){ return '<li>' + esc(x.text) + '<br><em>Ask: ' + esc(x.question) + '</em></li>'; }).join("") + '</ul>' +
       '<h3>What the record can\'t show</h3><p>Strategy, program evidence, leadership depth, operations, partnerships, and governance practice. Questions: What decision is coming in the next year? Which decisions still route to the executive director? What would a funder ask that you can\'t yet show?</p>' +

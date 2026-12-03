@@ -1571,6 +1571,48 @@ async function t(name, fn) {
     const view = await req("owner1", "GET", `/api/ai/deal/${id}`);
     assert.strictEqual(view.data.deal.iosLinked, false); assert.strictEqual(view.data.deal.firstPassSentAt, "");
   });
+  await t("predictor: paths, the gap that will break first, and likelihood to buy from 990 data", async () => {
+    const P = require("../predictor");
+    const now = new Date("2026-12-03T12:00:00Z");
+    const yrs = (pairs) => pairs.map(([year, revenue, expenses, netAssets, contributions]) => ({ year, revenue, expenses, netAssets, contributions, programRevenue: 0 }));
+    // Young, growing fast, reserves thin: Build.
+    const build = P.predict({ years: yrs([[2021, 400000, 380000, 60000, 380000], [2023, 900000, 980000, 40000, 860000]]), revenue: 900000, reserveMonths: 0.5, deficitYears: 2, revenueChange: 1.25, expenseChange: 1.6, growth: "outpacing", publicScore: 30, filingAge: 3, contributionShare: 0.95, debtRatio: 0.2 }, { ruling: "202001", ntee: "P20" }, now);
+    assert.strictEqual(build.path, "Build"); assert.strictEqual(build.stage, "Emerging");
+    assert.ok(["Operations and Infrastructure", "Revenue and Financial Health"].includes(build.gap), build.gap);
+    // Growing with healthy reserves: Fund.
+    const fund = P.predict({ years: yrs([[2020, 1000000, 950000, 900000, 950000], [2024, 2200000, 2000000, 2100000, 2100000]]), revenue: 2200000, reserveMonths: 12.6, deficitYears: 0, revenueChange: 1.2, expenseChange: 1.1, growth: "growing", publicScore: 95, filingAge: 2, contributionShare: 0.95, debtRatio: 0.1 }, { ruling: "201201", ntee: "B90" }, now);
+    assert.strictEqual(fund.path, "Fund"); assert.notStrictEqual(fund.likelihood.band, "Low");
+    // Old, shrinking, deficits, thin reserves: Sustain, gap in leadership or governance.
+    const sus = P.predict({ years: yrs([[2020, 4000000, 3900000, 900000, 3800000], [2023, 3100000, 3300000, 50000, 3050000]]), revenue: 3100000, reserveMonths: 0.2, deficitYears: 2, revenueChange: -0.22, expenseChange: -0.15, growth: "declining", publicScore: 25, filingAge: 3, contributionShare: 0.99, debtRatio: 0.6 }, { ruling: "200101", ntee: "P30" }, now);
+    assert.strictEqual(sus.path, "Sustain"); assert.strictEqual(sus.stage, "Established");
+    assert.strictEqual(sus.dimensions.length, 7);
+    assert.ok(sus.dimensions.find((d) => d.name === "Revenue and Financial Health").basis === "filings");
+    assert.ok(sus.dimensions.filter((d) => d.basis === "estimate").length >= 4);
+    // Nothing filed: no prediction.
+    assert.strictEqual(P.predict({ noFilings: true, years: [] }, {}, now).available, false);
+    // Not a fit: no chance to buy.
+    assert.strictEqual(P.predict({ years: yrs([[2023, 2e6, 1.9e6, 5e5, 1.8e6]]), revenue: 2e6, growth: "steady", filingAge: 2 }, { status: "not_fit", ruling: "200501" }, now).likelihood.score, 0);
+    // Accuracy against Check-ups, and reading a Check-up result from a prospect.
+    assert.deepStrictEqual(P.checkupResult({ org_stage: "fund", notes: "Situation: funder\nGap that will break first (check-up rule): Program and Impact Evidence\n" }), { path: "Fund", gap: "Program and Impact Evidence" });
+    const acc = P.accuracy([{ predicted: fund, actualPath: "Fund", actualGap: fund.gap, status: "meeting" }, { predicted: sus, actualPath: "Build", actualGap: "", status: "contacted" }]);
+    assert.deepStrictEqual(acc.path, { checked: 2, matched: 1 }); assert.deepStrictEqual(acc.gap, { checked: 1, matched: 1 });
+    assert.strictEqual(acc.likelihood[fund.likelihood.band].engaged, 1); assert.ok(build.likelihood.score > fund.likelihood.score);
+  });
+  await t("predictor: every scanned organization carries a prediction, the CSV has it, and the check endpoint answers", async () => {
+    const sig = { years: [{ year: 2021, revenue: 1e6, expenses: 9e5, netAssets: 8e5, contributions: 9.5e5, programRevenue: 0 }, { year: 2024, revenue: 2.1e6, expenses: 1.9e6, netAssets: 1.6e6, contributions: 2e6, programRevenue: 0 }], revenue: 2.1e6, reserveMonths: 10, deficitYears: 0, revenueChange: 1.1, expenseChange: 1.1, growth: "growing", publicScore: 95, filingAge: 2, contributionShare: 0.95, debtRatio: 0.1, latestYear: 2024 };
+    await Q.query("INSERT INTO market_orgs (ein, name, city, state, area, ntee, bmf_revenue, ruling, signals, public_score, growth_flag, situation, fit) VALUES ('990000001','Predictor Test Org','WASHINGTON','DC','Washington, DC','P20',2100000,'201201',$1,95,'growing','expansion',6) ON CONFLICT (ein) DO NOTHING", [JSON.stringify(sig)]);
+    await Q.query("INSERT INTO prospects (id, name, org, source, status, org_stage, notes, created_at) VALUES ('pred-p1','Pat','Predictor Test Org','assessment tool','meeting','fund','Gap that will break first (check-up rule): Revenue and Financial Health',$1) ON CONFLICT (id) DO NOTHING", [new Date().toISOString()]);
+    const list = await req("owner1", "GET", "/api/market-scan/orgs?q=Predictor%20Test");
+    assert.strictEqual(list.status, 200);
+    const o = list.data.orgs[0];
+    assert.strictEqual(o.prediction.path, "Fund"); assert.ok(o.prediction.likelihood.score > 0);
+    const chk = await req("owner1", "GET", "/api/market-scan/predictor");
+    assert.strictEqual(chk.status, 200);
+    assert.strictEqual(chk.data.path.checked, 1); assert.strictEqual(chk.data.path.matched, 1);
+    assert.strictEqual((await req("anon", "GET", "/api/market-scan/predictor")).status, 401);
+    const csv = await fetch(BASE + "/api/market-scan/export.csv", { headers: { Cookie: jar.owner1 || "" } });
+    assert.strictEqual(csv.status, 200); assert.ok((await csv.text()).includes("Predicted path"));
+  });
   await Q.end();
   mock.close();
 

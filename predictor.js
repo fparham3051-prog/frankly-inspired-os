@@ -82,7 +82,10 @@ function predict(sig, row = {}, now = new Date()) {
   const ranked = Object.keys(pts).sort((a, b) => pts[b] - pts[a] || ["Build", "Fund", "Sustain"].indexOf(a) - ["Build", "Fund", "Sustain"].indexOf(b));
   const path = ranked[0], lead = pts[ranked[0]] - pts[ranked[1]];
   let confidence = lead >= 3 ? "High" : lead === 2 ? "Medium" : "Low";
-  const thinData = ys.length < 2 || (sig.filingAge || 0) >= 3 || age === null;
+  // Public 990 data runs two to three years behind, so only a filing four or
+  // more years old counts as stale.
+  const stale = (sig.filingAge || 0) >= 4;
+  const thinData = ys.length < 2 || stale || age === null;
   if (thinData && confidence !== "Low") confidence = confidence === "High" ? "Medium" : "Low";
 
   // ---- 2. Seven dimensions ----
@@ -91,7 +94,7 @@ function predict(sig, row = {}, now = new Date()) {
   set("Revenue and Financial Health", isNum(sig.publicScore) ? sig.publicScore : 50, "filings");
   let gov = 62;
   if (isNum(sig.debtRatio) && sig.debtRatio >= 0.5) gov -= 15;
-  if ((sig.filingAge || 0) >= 3) gov -= 15;
+  if (stale) gov -= 15;
   if (def >= 2) gov -= 10;
   if (isNum(res) && res < 1) gov -= 5;
   set("Governance and Risk", gov, "filings, partly");
@@ -138,7 +141,7 @@ function predict(sig, row = {}, now = new Date()) {
   if (def >= 2) b(10, "repeated deficits");
   if (isNum(res) && res < 3) b(5);
   if ("BOJ".includes(String(row.ntee || "Z").slice(0, 1))) b(5, "core program area");
-  if ((sig.filingAge || 0) <= 2) b(5); else b(-10);
+  if ((sig.filingAge || 0) <= 3) b(5); else b(-10);
   if (confidence === "High") b(5);
   if (row.status === "not_fit") buy = 0;
   buy = Math.max(0, Math.min(100, Math.round(buy)));

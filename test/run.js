@@ -81,7 +81,11 @@ async function t(name, fn) {
           const replies = JSON.parse(body).requests.map((r) => { if (!r.addSheet) return {}; const t = { title: r.addSheet.properties.title, sheetId: SH.tabs.length }; SH.tabs.push(t); return { addSheet: { properties: t } }; });
           return json({ replies });
         }
-        if (SH && u.pathname === "/v4/spreadsheets/s1/values:batchClear") { SH.values = {}; return json({}); }
+        if (SH && u.pathname === "/v4/spreadsheets/s1/values:batchClear") { for (const r of JSON.parse(body).ranges) delete SH.values[r.replace(/^'|'$/g, "")]; return json({}); }
+        if (SH && u.pathname.startsWith("/v4/spreadsheets/s1/values/") && q.method === "GET") {
+          const tab = /^'(.+)'!/.exec(decodeURIComponent(u.pathname.split("/values/")[1]))[1];
+          return SH.values[tab] ? json({ values: SH.values[tab] }) : json({ error: { message: "Unable to parse range" } }, 400);
+        }
         if (SH && u.pathname.startsWith("/v4/spreadsheets/s1/values/") && q.method === "PUT") {
           const range = decodeURIComponent(u.pathname.split("/values/")[1]), tab = /^'(.+)'!/.exec(range)[1];
           SH.values[tab] = (SH.values[tab] || []).concat(JSON.parse(body).values); return json({});
@@ -694,6 +698,33 @@ async function t(name, fn) {
     assert.strictEqual(csv.status, 200); assert.match(await csv.text(), /taylor@harbor\.org/);
     const run = (await req("owner1", "GET", "/api/proc/runs")).data.items.find((x) => x.processName === "System setup");
     assert.ok(run.steps[5].doneOn, "creating the sheet ticks the setup step");
+  });
+  await t("report: the Outreach tab is two-way: sheet edits reach the app, app edits reach the sheet", async () => {
+    await Q.query(`INSERT INTO prospects (id, name, org, source, status, link, notes, created_at, source_ref, org_stage) VALUES ('out-1','Dana Reyes','Harbor Families','market-scan','new','https://claude.ai/artifact/abc',$1,$2,'scan-990000111','sustain')`,
+      ["Email status: Ready to send. Source: Outreach List (Sustain pool, row 2), Dec 3, 2026.\nLeader: Dana Reyes, Executive Director\nEmail: dana@harborfamilies.org (direct)\nWhy reach out now: Revenue down 20%.\nDraft subject: Making Harbor Families' work last\n990s: https://projects.propublica.org/nonprofits/organizations/990000111", new Date().toISOString()]);
+    await req("owner1", "POST", "/api/reports/prospects/sheet", {});
+    let tab = MOCK.sheet.values["Outreach"];
+    assert.strictEqual(tab[0][0], "Prospect ID (don't edit)");
+    let row = tab.find((r) => r[0] === "out-1");
+    assert.deepStrictEqual([row[2], row[3], row[4], row[5], row[6], row[10]], ["Dana Reyes, Executive Director", "dana@harborfamilies.org", "Sustain", "New", "Ready to send", "Making Harbor Families' work last"]);
+    // Someone marks it sent in the sheet.
+    row[6] = "Sent"; row[7] = "12/4/2026"; row[9] = "Left a voicemail too";
+    await req("owner1", "POST", "/api/reports/prospects/sheet", {});
+    const db = (await Q.query("SELECT * FROM prospects WHERE id = 'out-1'")).rows[0];
+    assert.strictEqual(db.o_email_status, "Sent"); assert.strictEqual(db.o_sent_on, "2026-12-04"); assert.strictEqual(db.status, "contacted"); assert.strictEqual(db.o_reply, "Left a voicemail too");
+    row = MOCK.sheet.values["Outreach"].find((r) => r[0] === "out-1");
+    assert.strictEqual(row[5], "Contacted"); assert.strictEqual(row[8], "2026-12-09", "follow-up five days after sending");
+    // A change made in the app lands in the sheet, and an untouched sheet doesn't undo it.
+    assert.strictEqual((await req("owner1", "PATCH", "/api/prospects/out-1", { emailStatus: "Replied" })).status, 200);
+    const st = (await req("owner1", "GET", "/api/state")).data.prospects.find((p) => p.id === "out-1");
+    assert.strictEqual(st.outreach.emailStatus, "Replied"); assert.strictEqual(st.status, "responded");
+    await req("owner1", "POST", "/api/reports/prospects/sheet", {});
+    row = MOCK.sheet.values["Outreach"].find((r) => r[0] === "out-1");
+    assert.strictEqual(row[6], "Replied"); assert.strictEqual(row[5], "Responded");
+    // A value that isn't a real option is ignored, not saved.
+    row[5] = "Maybe later";
+    await req("owner1", "POST", "/api/reports/prospects/sheet", {});
+    assert.strictEqual((await Q.query("SELECT status FROM prospects WHERE id = 'out-1'")).rows[0].status, "responded");
   });
   // ---------- AI assistance ----------
   await t("ai: status shows ready through the website relay; board can't run AI actions", async () => {

@@ -287,7 +287,7 @@ function rowToRock(r) {
   return { id: r.id, title: r.title, quarter: r.quarter, dueDate: r.due_date, notes: r.notes, status: r.status, createdAt: r.created_at };
 }
 function rowToProspect(r) {
-  return { id: r.id, name: r.name, org: r.org, source: r.source, status: r.status, link: r.link, notes: r.notes, createdAt: r.created_at, sourceRef: r.source_ref, interest: r.interest || "", orgStage: r.org_stage || "", trigger: r.trigger_key || "", selfScores: safeJsonParse(r.self_scores || "", null), aiBrief: safeJsonParse(r.ai_brief || "", null), unsubscribedAt: r.unsubscribed_at || "" };
+  return { id: r.id, name: r.name, org: r.org, source: r.source, status: r.status, link: r.link, notes: r.notes, createdAt: r.created_at, sourceRef: r.source_ref, interest: r.interest || "", orgStage: r.org_stage || "", trigger: r.trigger_key || "", selfScores: safeJsonParse(r.self_scores || "", null), aiBrief: safeJsonParse(r.ai_brief || "", null), unsubscribedAt: r.unsubscribed_at || "", outreach: (() => { const f = require("./outreach-sync").fields(r); return { leader: f.leader, email: f.email, emailStatus: f.emailStatus, sentOn: f.sentOn, reply: f.reply, subject: f.subject, caseStudy: f.caseStudy }; })() };
 }
 function rowToDigest(r) {
   return { id: r.id, category: r.category, headline: r.headline, summary: r.summary, source: r.source, url: r.url, loggedAt: r.logged_at };
@@ -506,6 +506,8 @@ app.patch("/api/prospects/:id", requireAuth, async (req, res) => {
   if (b.status) {
     await pool.query("UPDATE prospects SET status = $1 WHERE id = $2", [b.status, req.params.id]);
   }
+  // Outreach fields (also editable on the prospect report's Outreach tab).
+  if (["leader", "email", "emailStatus", "sentOn", "reply"].some((k) => k in b)) await require("./outreach-sync").updateFromApp(pool, req.params.id, b);
   res.json({ ok: true });
 });
 app.delete("/api/prospects/:id", requireAuth, async (req, res) => {
@@ -1891,6 +1893,7 @@ async function automationTick() {
   try { out.hubMirror = await require("./hub").mirror(pool, { force: true }); } catch (e) { out.hubError = String(e.message || e); }
   try { out.hub = await require("./hub").digestTick(pool); } catch (e) { out.hubError = String(e.message || e); }
   try { out.report = await require("./sheets").dailyRefresh(pool); } catch (e) { out.reportError = String(e.message || e); }
+  try { if (!out.report || out.report.skipped) out.outreach = await require("./sheets").outreachSync(pool); } catch (e) { out.outreachError = String(e.message || e); }
   try { out.gmail = await G.checkReplies(pool); if (out.gmail.replies) await A.evaluate(pool); } catch (e) { out.gmailError = String(e.message || e); }
   try { out.hubMail = await require("./hubplus").mailTick(pool); } catch (e) { out.hubMailError = String(e.message || e); }
   try { out.errors = await require("./hubplus").alertTick(pool); } catch (e) { out.errorsError = String(e.message || e); }

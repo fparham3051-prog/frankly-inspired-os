@@ -1163,3 +1163,12 @@ ALTER TABLE pipeline ADD COLUMN IF NOT EXISTS ios_legacy TEXT DEFAULT '';
 -- Attachments can live in Google Drive: then data is NULL and drive_id points to the file.
 ALTER TABLE hub_files ADD COLUMN IF NOT EXISTS drive_id TEXT;
 ALTER TABLE hub_files ADD COLUMN IF NOT EXISTS drive_account TEXT;
+
+-- Outreach fields: kept in step with the prospect report's two-way Outreach
+-- tab (outreach-sync.js). Older imports keep the same facts as lines in notes;
+-- these columns win once set.
+ALTER TABLE prospects ADD COLUMN IF NOT EXISTS o_leader TEXT DEFAULT '';
+ALTER TABLE prospects ADD COLUMN IF NOT EXISTS o_email TEXT DEFAULT '';
+ALTER TABLE prospects ADD COLUMN IF NOT EXISTS o_email_status TEXT DEFAULT '';
+ALTER TABLE prospects ADD COLUMN IF NOT EXISTS o_sent_on TEXT DEFAULT '';
+ALTER TABLE prospects ADD COLUMN IF NOT EXISTS o_reply TEXT DEFAULT '';

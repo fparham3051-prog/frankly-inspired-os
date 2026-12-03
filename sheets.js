@@ -13,6 +13,7 @@
 // It is internal: the market scan's named ratings must not leave the team.
 
 const GMAIL = require("./gmail");
+const OUT = require("./outreach-sync");
 const F = require("./foundation");
 const { ORG } = require("./accounts");
 
@@ -59,6 +60,11 @@ async function build(pool) {
   };
   const selfCols = (ss) => DIMS.map(([k]) => (ss && typeof ss[k] === "number" ? ss[k] : ""));
   const tabs = [];
+
+  // 0. Outreach: the two-way tab (see outreach-sync.js).
+  const outTab = await OUT.tab(pool);
+  outTab.validation = { 5: ["New", "Researching", "Contacted", "Responded", "Meeting booked", "Not a fit"], 6: OUT.EMAIL_STATUSES };
+  tabs.push(outTab);
 
   // 1. Website leads: contact form, free tools, pop-up sign-ups.
   const web = prospects.filter((p) => isWebsite(p.source));
@@ -169,6 +175,10 @@ async function writeSheet(pool, account, existingId, tabs) {
       fmt.push({ repeatCell: { range: { sheetId: sid, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true }, backgroundColor: { red: 0.07, green: 0.13, blue: 0.24 }, horizontalAlignment: "LEFT" } }, fields: "userEnteredFormat(textFormat,backgroundColor,horizontalAlignment)" } });
       fmt.push({ repeatCell: { range: { sheetId: sid, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true, foregroundColor: { red: 1, green: 1, blue: 1 } } } }, fields: "userEnteredFormat.textFormat" } });
       fmt.push({ setBasicFilter: { filter: { range: { sheetId: sid, startRowIndex: 0, endRowIndex: t.rows.length + 1, startColumnIndex: 0, endColumnIndex: t.head.length } } } });
+      for (const [col, list] of Object.entries(t.validation || {})) {
+        fmt.push({ setDataValidation: { range: { sheetId: sid, startRowIndex: 1, endRowIndex: Math.max(t.rows.length + 1, 2), startColumnIndex: Number(col), endColumnIndex: Number(col) + 1 },
+          rule: { condition: { type: "ONE_OF_LIST", values: list.map((v) => ({ userEnteredValue: v })) }, showCustomUi: true, strict: false } } });
+      }
     } else {
       fmt.push({ repeatCell: { range: { sheetId: sid, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true, fontSize: 14 } } }, fields: "userEnteredFormat.textFormat" } });
     }
@@ -188,15 +198,42 @@ async function account(pool) {
   if (a && a.scope && !/drive\.file/.test(a.scope)) throw Object.assign(new Error("This Google connection doesn't include Google Sheets. In Settings > Connected email, disconnect and connect again, and allow the Drive permission."), { status: 409 });
   return s.account;
 }
+// The Outreach tab as it stands in the sheet (header included), or [] if the
+// sheet or the tab isn't there yet.
+async function readOutreach(pool, account, id) {
+  if (!id) return [];
+  try {
+    const r = await GMAIL.gapi(pool, account, `${SHEETS}/v4/spreadsheets/${id}/values/${encodeURIComponent(`'${OUT.TAB}'!A1:O5000`)}?valueRenderOption=FORMATTED_VALUE`);
+    return r.values || [];
+  } catch (e) { return []; }
+}
 // Create or refresh. Returns the saved state.
 async function refresh(pool) {
   const acct = await account(pool);
   const st = await state(pool);
+  const sheetId = st.account === acct ? st.id : null;
+  const edits = await OUT.applySheetEdits(pool, await readOutreach(pool, acct, sheetId));
   const tabs = await build(pool);
-  const out = await writeSheet(pool, acct, st.account === acct ? st.id : null, tabs);
+  const out = await writeSheet(pool, acct, sheetId, tabs);
+  await OUT.saveSnapshot(pool, tabs.find((t) => t.title === OUT.TAB).rows);
+  if (edits) out.outreachEdits = edits;
   const next = { id: out.id, url: out.url, account: acct, updatedAt: new Date().toISOString(), counts: Object.fromEntries(tabs.filter((t) => t.head).map((t) => [t.title, t.rows.length])), shared: st.account === acct ? st.shared || [] : [] };
   await save(pool, next);
   return next;
+}
+// Background, every tick: carry Outreach edits both ways without rebuilding
+// the whole report. Only runs once the sheet exists.
+async function outreachSync(pool) {
+  const st = await state(pool);
+  if (!st.id) return { skipped: true };
+  const acct = await account(pool);
+  if (st.account !== acct) return { skipped: true };
+  const edits = await OUT.applySheetEdits(pool, await readOutreach(pool, acct, st.id));
+  const t = await OUT.tab(pool);
+  t.validation = { 5: ["New", "Researching", "Contacted", "Responded", "Meeting booked", "Not a fit"], 6: OUT.EMAIL_STATUSES };
+  await writeSheet(pool, acct, st.id, [t]);
+  await OUT.saveSnapshot(pool, t.rows);
+  return { synced: true, rows: t.rows.length, fromSheet: edits };
 }
 // Background: refresh once a day if a sheet exists.
 async function dailyRefresh(pool) {
@@ -247,4 +284,4 @@ function mount(app, { pool, requireAuth }) {
   }));
 }
 
-module.exports = { mount, build, refresh, dailyRefresh };
+module.exports = { mount, build, refresh, dailyRefresh, outreachSync, readOutreach };

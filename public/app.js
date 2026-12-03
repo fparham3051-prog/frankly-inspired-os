@@ -1204,6 +1204,17 @@
     }).catch(function(err){ statusEl.textContent = "Could not save: " + err.message; });
   });
 
+  var PS_EMAIL_STATUSES = ["Ready to send", "Needs a name", "Needs an email", "Sent", "Follow-up sent", "Replied", "Meeting booked", "No reply", "Hold: lower fit"];
+  function psOutreachHtml(p){
+    var o = p.outreach || {};
+    var opts = ['<option value="">Email status</option>'].concat(PS_EMAIL_STATUSES.map(function(x){ return '<option' + (o.emailStatus === x ? " selected" : "") + '>' + esc(x) + '</option>'; })).join("");
+    var due = "";
+    if(/^\d{4}-\d{2}-\d{2}$/.test(o.sentOn || "")){ var d = new Date(o.sentOn + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 5); due = d.toISOString().slice(0, 10); }
+    return '<div class="ps-outreach"><select class="inline-select ps-email-select" aria-label="Email status">' + opts + '</select>' +
+      '<label class="dim" style="display:block;margin-top:4px;">Sent <input type="date" class="ps-sent" value="' + esc(o.sentOn || "") + '"></label>' +
+      (due ? '<div class="dim">Follow up ' + esc(due) + '</div>' : '') +
+      (o.email ? '<div class="dim">' + esc(o.email) + '</div>' : '') + '</div>';
+  }
   // ---------- prospecting ----------
   function renderProspecting(){
     var rows = state.prospects.slice().sort(function(a,b){ return (b.createdAt || "").localeCompare(a.createdAt || ""); });
@@ -1223,7 +1234,7 @@
         '<td>' + dotHtml(prospectHealth(p)) + '<strong>' + nameCell + '</strong><div class="prospect-source-tag">' + esc(PROSPECT_SOURCE_LABELS[p.source] || p.source || "") + (p.interest ? ' · wants ' + esc(INTEREST_LABELS[p.interest] || p.interest) : '') + (p.orgStage ? ' · ' + esc((DIAGNOSTIC_STAGE_LABELS[p.orgStage] || p.orgStage).split(" (")[0]) + ' stage' : '') + (p.trigger ? ' · ' + esc(TRIGGER_LABELS[p.trigger] || p.trigger) : '') + '</div></td>' +
         '<td class="dim">' + esc(p.org || "") + '</td>' +
         '<td class="dim">' + esc(PROSPECT_SOURCE_LABELS[p.source] || p.source || "") + '</td>' +
-        '<td><select class="inline-select ps-stage-select">' + opts + '</select></td>' +
+        '<td><select class="inline-select ps-stage-select">' + opts + '</select>' + (p.source === "market-scan" ? psOutreachHtml(p) : '') + '</td>' +
         '<td class="dim">' + esc(p.notes || "") + (window.AIX ? window.AIX.briefHtml(p) : "") + '</td>' +
         '<td><button type="button" class="btn ps-score" title="Score this organization in InstitutionalOS">Score</button> <button type="button" class="btn ps-promote">Promote</button> <button type="button" class="btn danger ps-delete">Remove</button></td>' +
         '</tr>';
@@ -1242,6 +1253,11 @@
     });
   }
   document.getElementById("prospect-rows").addEventListener("change", function(e){
+    if(e.target.classList.contains("ps-email-select") || e.target.classList.contains("ps-sent")){
+      var tr = e.target.closest("tr"), body = e.target.classList.contains("ps-sent") ? { sentOn: e.target.value } : { emailStatus: e.target.value };
+      apiFetch("/api/prospects/" + tr.getAttribute("data-id"), { method: "PATCH", body: body }).then(refreshAndRender).catch(function(err){ console.error(err); });
+      return;
+    }
     if(!e.target.classList.contains("ps-stage-select")) return;
     var id = e.target.closest("tr").getAttribute("data-id");
     apiFetch("/api/prospects/" + id, { method: "PATCH", body: { status: e.target.value } })
